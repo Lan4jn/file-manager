@@ -11,4 +11,5 @@ import java.util.Optional;
 public interface UserShareMessageRepository extends JpaRepository<UserShareMessage, Long> {
     List<UserShareMessage> findByRecipientUserIdAndDeletedFalseOrderByCreateTimeDesc(Long recipientUserId);
     Optional<UserShareMessage> findByIdAndRecipientUserIdAndDeletedFalse(Long id, Long recipientUserId);
+    List<UserShareMessage> findByShareCode(String shareCode);
 }

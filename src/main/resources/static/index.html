@@ -615,39 +615,53 @@
                                 <el-table :data="shareList" v-loading="shareLoading" @expand-change="handleShareExpand">
                                     <el-table-column type="expand" width="54">
                                         <template #default="{ row }">
-                                            <div style="padding: 8px 16px; display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start;">
+                                            <div style="padding: 8px 16px; line-height: 1.9;">
                                                 <div style="line-height: 1.9;">
                                                     <div><strong>分享方式：</strong>{{ row.shareTargetTypeText }}</div>
+                                                    <div v-if="row.targetType === 'USER'"><strong>接收用户：</strong>{{ row.recipientDisplayText || '未找到接收用户' }}</div>
                                                     <div v-if="row.targetType !== 'USER'"><strong>分享链接：</strong>{{ row.shareUrl }}</div>
                                                     <div v-if="row.targetType !== 'USER' && row.password"><strong>提取码：</strong>{{ row.password }}</div>
                                                     <div><strong>分享时间：</strong>{{ row.createTimeText }}</div>
                                                     <div><strong>过期时间：</strong>{{ row.expireTimeText }}</div>
                                                     <div><strong>访问方式：</strong>{{ row.hasPasswordText }}</div>
                                                     <div><strong>浏览次数：</strong>{{ row.viewCount || 0 }}</div>
-                                                </div>
-                                                <div>
-                                                    <div style="font-weight: 600; margin-bottom: 10px;">分享内容</div>
-                                                    <div v-if="!row.isFolder" style="color: #606266;">单文件分享，无额外目录结构。</div>
-                                                    <div v-else-if="row.shareItemsLoading" style="color: #909399;">正在加载分享内容...</div>
-                                                    <div v-else-if="!row.shareItems.length" style="color: #909399;">当前分享没有可展示的根目录内容。</div>
-                                                    <div v-else style="display: flex; flex-wrap: wrap; gap: 10px;">
-                                                        <el-tag
-                                                            v-for="item in row.shareItems"
-                                                            :key="item.objectName"
-                                                            :type="item.isFolder ? 'warning' : 'info'"
-                                                            effect="plain"
-                                                            size="large"
-                                                        >
-                                                            {{ item.isFolder ? '目录' : '文件' }} / {{ item.fileName }}
-                                                        </el-tag>
-                                                    </div>
+                                                    <div><strong>分享状态：</strong>{{ row.cancelled ? '已取消' : '有效' }}</div>
                                                 </div>
                                             </div>
                                         </template>
                                     </el-table-column>
                                     <el-table-column prop="fileName" label="文件名"></el-table-column>
-                                    <el-table-column prop="shareTargetTypeText" label="分享方式" width="120"></el-table-column>
+                                    <el-table-column prop="shareTargetTypeText" label="分享方式" width="220"></el-table-column>
                                     <el-table-column prop="shareCode" label="分享码"></el-table-column>
+                                    <el-table-column label="分享内容" min-width="260">
+                                        <template #default="{ row }">
+                                            <div v-if="row.shareItemsLoading" style="color: #909399;">正在加载...</div>
+                                            <div v-else-if="row.shareItemsError" style="color: #f56c6c;" :title="row.shareItemsErrorMessage || '加载失败：分享内容加载失败，请稍后重试'">
+                                                {{ row.shareItemsErrorMessage || '加载失败：分享内容加载失败，请稍后重试' }}
+                                            </div>
+                                            <div v-else style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                                <el-tooltip
+                                                    v-for="item in row.visibleShareItems"
+                                                    :key="item.objectName"
+                                                    :content="item.tooltip"
+                                                    placement="top"
+                                                    effect="light"
+                                                >
+                                                    <el-tag :type="item.isFolder ? 'warning' : 'info'" effect="plain" size="large">
+                                                        {{ item.isFolder ? '目录' : '文件' }} / {{ item.fileName }}
+                                                    </el-tag>
+                                                </el-tooltip>
+                                                <el-tooltip
+                                                    v-if="row.hiddenShareItemCount > 0"
+                                                    :content="row.hiddenShareItems.map(item => item.tooltip).join('\n')"
+                                                    placement="top"
+                                                    effect="light"
+                                                >
+                                                    <el-tag type="warning" effect="plain" size="large">+{{ row.hiddenShareItemCount }}</el-tag>
+                                                </el-tooltip>
+                                            </div>
+                                        </template>
+                                    </el-table-column>
                                     <el-table-column prop="createTimeText" label="分享时间" width="180"></el-table-column>
                                     <el-table-column prop="expireTimeText" label="过期时间" width="180"></el-table-column>
                                     <el-table-column prop="hasPasswordText" label="访问方式" width="140"></el-table-column>
@@ -666,9 +680,14 @@
                                                 </template>
                                             </el-dropdown>
                                             <el-tag v-else type="info" effect="plain">站内信投递</el-tag>
-                                            <el-tooltip content="删除分享链接" placement="top" effect="light">
+                                            <el-tooltip content="删除分享记录" placement="top" effect="light">
                                                 <el-button v-if="hasApiPermission('API_SHARE_MANAGE')" size="small" type="danger" @click="deleteShare(row)">
                                                     <el-icon><Delete /></el-icon>
+                                                </el-button>
+                                            </el-tooltip>
+                                            <el-tooltip content="取消分享" placement="top" effect="light">
+                                                <el-button v-if="hasApiPermission('API_SHARE_MANAGE') && !row.cancelled" size="small" type="warning" @click="cancelShare(row)">
+                                                    取消分享
                                                 </el-button>
                                             </el-tooltip>
                                         </template>
@@ -1960,6 +1979,7 @@
     <script src="./js/file-transfer-helpers.js"></script>
     <script src="./js/workbench-helpers.js"></script>
     <script src="./js/share-banner-helpers.js"></script>
+    <script src="./js/share-management-helpers.js"></script>
     <script src="./js/rename-helpers.js"></script>
     <script src="./js/url-helpers.js"></script>
     <script src="./js/message-center-helpers.js"></script>

@@ -267,4 +267,15 @@ class ShareControllerTest {
 
         assertEquals("BATCH001", result.getData().getShareCode());
     }
+
+    @Test
+    void shouldCancelShareLink() throws Exception {
+        mockMvc.perform(post("/api/share/cancel")
+                        .param("shareCode", "CODE1234")
+                        .principal(new UsernamePasswordAuthenticationToken("admin", "N/A")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        verify(shareService).cancelShareLink("CODE1234", "admin");
+    }
 }
