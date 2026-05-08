@@ -255,8 +255,17 @@ public class ShareController {
     public Result<Void> deleteShare(@RequestParam("shareCode") String shareCode, Authentication authentication) {
         permissionAssertService.assertApiPermission(PermissionCodes.API_SHARE_MANAGE);
         shareCode = RequestValidationUtils.requireText(shareCode, "shareCode");
-        log.info("Deleting share link: {}", shareCode);
+        log.info("Deleting share record: {}", shareCode);
         shareService.deleteShareLink(shareCode, authentication.getName());
+        return Result.success();
+    }
+
+    @PostMapping("/cancel")
+    public Result<Void> cancelShare(@RequestParam("shareCode") String shareCode, Authentication authentication) {
+        permissionAssertService.assertApiPermission(PermissionCodes.API_SHARE_MANAGE);
+        shareCode = RequestValidationUtils.requireText(shareCode, "shareCode");
+        log.info("Cancelling share link: {}", shareCode);
+        shareService.cancelShareLink(shareCode, authentication.getName());
         return Result.success();
     }
 

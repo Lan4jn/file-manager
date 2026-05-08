@@ -185,6 +185,12 @@ const shareBannerHelpers = window.ShareBannerHelpers || {
     buildShareReceivedBanner: () => ({ title: '', content: '' }),
     deriveShareRemindersFromInbox: () => []
 };
+const shareManagementHelpers = window.ShareManagementHelpers || {
+    normalizeShareContentItems: () => [],
+    buildVisibleShareContent: (items) => ({ visibleItems: items || [], hiddenCount: 0, hiddenItems: [] }),
+    formatShareTargetType: (share) => share && share.targetType === 'USER' ? '分享到用户' : '分享到链接',
+    formatShareItemsErrorMessage: (error) => '加载失败：' + (error?.response?.data?.message || error?.message || '分享内容加载失败，请稍后重试')
+};
 const renameHelpers = window.RenameHelpers || {
     validateRenameTargetName: () => '',
     buildRenamePayload: () => ({})
@@ -3178,9 +3184,7 @@ const filePageSize = ref(25);
             return baseUrl + ' （分享已加密，提取码：' + share.password + '）';
         };
 
-        const formatShareTargetType = (share) => {
-            return share.targetType === 'USER' ? '分享到用户' : '分享到链接';
-        };
+        const formatShareTargetType = (share) => shareManagementHelpers.formatShareTargetType(share);
 
         const deleteFile = async (file) => {
             if (!guardFileOperation(file, '删除文件')) {
@@ -3673,21 +3677,31 @@ const filePageSize = ref(25);
             try {
                 const res = await api.get('/share/list');
                 if (res.code === 200) {
-                    shareList.value = (res.data || []).map(item => ({
-                        ...item,
-                        createTimeText: formatDateTime(item.createTime),
-                        expireTimeText: formatDateTime(item.expireTime),
-                        hasPasswordText: item.targetType === 'USER'
-                            ? '站内信'
-                            : (item.hasPassword && item.password ? '提取码：' + item.password : '公开访问'),
-                        shareTargetTypeText: formatShareTargetType(item),
-                        shareUrl: buildShareUrl(item, false),
-                        shareUrlWithPassword: buildShareUrl(item, true),
-                        shareNoticeText: buildShareCopyText(item, 'notice'),
-                        shareItems: [],
-                        shareItemsLoaded: false,
-                        shareItemsLoading: false
-                    }));
+                    shareList.value = (res.data || []).map(item => {
+                        const contentItems = shareManagementHelpers.normalizeShareContentItems(item);
+                        const visibleContent = shareManagementHelpers.buildVisibleShareContent(contentItems, 3);
+                        return {
+                            ...item,
+                            createTimeText: formatDateTime(item.createTime),
+                            expireTimeText: formatDateTime(item.expireTime),
+                            hasPasswordText: item.targetType === 'USER'
+                                ? '站内信'
+                                : (item.hasPassword && item.password ? '提取码：' + item.password : '公开访问'),
+                            shareTargetTypeText: formatShareTargetType(item),
+                            shareUrl: buildShareUrl(item, false),
+                            shareUrlWithPassword: buildShareUrl(item, true),
+                            shareNoticeText: buildShareCopyText(item, 'notice'),
+                            shareItems: contentItems,
+                            visibleShareItems: visibleContent.visibleItems,
+                            hiddenShareItemCount: visibleContent.hiddenCount,
+                            hiddenShareItems: visibleContent.hiddenItems,
+                            shareItemsLoaded: !item.isFolder,
+                            shareItemsLoading: false,
+                            shareItemsError: false,
+                            shareItemsErrorMessage: ''
+                        };
+                    });
+                    shareList.value.forEach(share => loadShareItemsForManage(share));
                 }
             } catch (error) {
                 ElementPlus.ElMessage.error('加载分享列表失败');
@@ -3861,19 +3875,38 @@ const filePageSize = ref(25);
 
         const deleteShare = async (share) => {
             try {
-                await ElementPlus.ElMessageBox.confirm('确定要删除这个分享吗？', '提示', {
+                await ElementPlus.ElMessageBox.confirm('确定要删除这条分享记录吗？删除记录不会取消已发出的分享。', '提示', {
                     confirmButtonText: '确定',
                     cancelButtonText: '取消',
                     type: 'warning'
                 });
                 const res = await api.delete('/share/delete', { params: { shareCode: share.shareCode } });
                 if (res.code === 200) {
-                    ElementPlus.ElMessage.success('删除成功');
+                    ElementPlus.ElMessage.success('删除记录成功');
                     loadShares();
                 }
             } catch (error) {
                 if (error !== 'cancel') {
                     ElementPlus.ElMessage.error('删除失败: ' + (error.response?.data?.message || error.message));
+                }
+            }
+        };
+
+        const cancelShare = async (share) => {
+            try {
+                await ElementPlus.ElMessageBox.confirm('确定要取消这个分享吗？取消后接收人和分享链接都无法继续访问。', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                });
+                const res = await api.post('/share/cancel', null, { params: { shareCode: share.shareCode } });
+                if (res.code === 200) {
+                    ElementPlus.ElMessage.success('取消分享成功');
+                    loadShares();
+                }
+            } catch (error) {
+                if (error !== 'cancel') {
+                    ElementPlus.ElMessage.error('取消分享失败: ' + (error.response?.data?.message || error.message));
                 }
             }
         };
@@ -3891,12 +3924,23 @@ const filePageSize = ref(25);
                     }
                 });
                 if (res.code === 200) {
-                    share.shareItems = res.data || [];
+                    const contentItems = shareManagementHelpers.normalizeShareContentItems(share, res.data || []);
+                    const visibleContent = shareManagementHelpers.buildVisibleShareContent(contentItems, 3);
+                    share.shareItems = contentItems;
+                    share.visibleShareItems = visibleContent.visibleItems;
+                    share.hiddenShareItemCount = visibleContent.hiddenCount;
+                    share.hiddenShareItems = visibleContent.hiddenItems;
                     share.shareItemsLoaded = true;
+                    share.shareItemsError = false;
+                    share.shareItemsErrorMessage = '';
                 }
             } catch (error) {
                 share.shareItems = [];
-                ElementPlus.ElMessage.error('加载分享内容失败: ' + (error.response?.data?.message || error.message));
+                share.visibleShareItems = [];
+                share.hiddenShareItemCount = 0;
+                share.hiddenShareItems = [];
+                share.shareItemsError = true;
+                share.shareItemsErrorMessage = shareManagementHelpers.formatShareItemsErrorMessage(error);
             } finally {
                 share.shareItemsLoading = false;
             }
@@ -4822,6 +4866,7 @@ const filePageSize = ref(25);
             uploading,
             copyShareLink,
             deleteShare,
+            cancelShare,
             handleShareExpand,
             loadInbox,
             openInboxShare,

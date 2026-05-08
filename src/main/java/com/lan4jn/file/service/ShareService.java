@@ -130,6 +130,10 @@ public class ShareService {
         shareLinkService.deleteShareLink(shareCode, createBy);
     }
 
+    public void cancelShareLink(String shareCode, String createBy) {
+        shareLinkService.cancelShareLink(shareCode, createBy);
+    }
+
     public List<ShareLink> getShareLinksByUser(String createBy) {
         return shareLinkService.getShareLinksByUser(createBy);
     }

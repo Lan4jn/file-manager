@@ -585,8 +585,8 @@
 
         function extractMessage(error) {
             return error && error.response && error.response.data
-                ? (error.response.data.message || '请求失败')
-                : (error.message || '请求失败');
+                ? (error.response.data.message || '分享内容加载失败，请稍后重试')
+                : (error && error.message ? error.message : '分享内容加载失败，请稍后重试');
         }
 
         function openDownloadCenter() {
