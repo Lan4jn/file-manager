@@ -3,6 +3,7 @@ package com.lan4jn.file.service;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import com.lan4jn.file.common.PageResult;
 import com.lan4jn.file.dto.CreateShareRequest;
 import com.lan4jn.file.entity.User;
 import com.lan4jn.file.model.ShareAccessInfo;
@@ -14,6 +15,8 @@ import com.lan4jn.file.repository.UserRepository;
 import com.lan4jn.file.repository.UserShareMessageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -226,6 +229,20 @@ final class ShareLinkService {
             enrichRecipientDisplayText(shareLink);
         }
         return shareLinks;
+    }
+
+    PageResult<ShareLink> getShareLinksByUser(String createBy, int page, int size, boolean validOnly) {
+        int normalizedPage = Math.max(page, 1);
+        int normalizedSize = Math.max(size, 1);
+        PageRequest pageRequest = PageRequest.of(normalizedPage - 1, normalizedSize);
+        Page<ShareLink> sharePage = validOnly
+                ? shareLinkRepository.findValidVisibleByCreateBy(createBy, LocalDateTime.now(), pageRequest)
+                : shareLinkRepository.findVisibleByCreateByOrderByCreateTimeDesc(createBy, pageRequest);
+        List<ShareLink> shareLinks = sharePage.getContent();
+        for (ShareLink shareLink : shareLinks) {
+            enrichRecipientDisplayText(shareLink);
+        }
+        return new PageResult<>(shareLinks, sharePage.getTotalElements(), normalizedPage, normalizedSize);
     }
 
     void cleanupExpiredShares() {

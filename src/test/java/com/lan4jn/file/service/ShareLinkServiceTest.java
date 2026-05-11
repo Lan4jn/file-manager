@@ -1,5 +1,6 @@
 package com.lan4jn.file.service;
 
+import com.lan4jn.file.common.PageResult;
 import com.lan4jn.file.dto.CreateShareRequest;
 import com.lan4jn.file.entity.User;
 import com.lan4jn.file.model.ShareLink;
@@ -9,6 +10,8 @@ import com.lan4jn.file.repository.ShareLinkRepository;
 import com.lan4jn.file.repository.UserRepository;
 import com.lan4jn.file.repository.UserShareMessageRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -181,5 +184,34 @@ class ShareLinkServiceTest {
         List<ShareLink> shareLinks = shareLinkService.getShareLinksByUser("creator");
 
         assertEquals("用户A(userA)", shareLinks.get(0).getRecipientDisplayText());
+    }
+
+    @Test
+    void shouldReturnPagedValidSharesOnly() {
+        FileService fileService = mock(FileService.class);
+        ShareLinkRepository shareLinkRepository = mock(ShareLinkRepository.class);
+        ShareFileRecordRepository shareFileRecordRepository = mock(ShareFileRecordRepository.class);
+
+        ShareLink activeShare = new ShareLink();
+        activeShare.setShareCode("ACTIVE01");
+        activeShare.setCreateBy("creator");
+        activeShare.setExpireTime(LocalDateTime.now().plusHours(1));
+        activeShare.setCancelled(false);
+
+        when(shareLinkRepository.findValidVisibleByCreateBy(
+                org.mockito.Mockito.eq("creator"),
+                any(LocalDateTime.class),
+                org.mockito.Mockito.eq(PageRequest.of(0, 25))
+        )).thenReturn(new PageImpl<>(List.of(activeShare), PageRequest.of(0, 25), 1));
+
+        ShareLinkService shareLinkService = new ShareLinkService(
+                fileService, shareLinkRepository, shareFileRecordRepository, new ShareSupport(), 24);
+
+        PageResult<ShareLink> result = shareLinkService.getShareLinksByUser("creator", 1, 25, true);
+
+        assertEquals(1L, result.getTotal());
+        assertEquals(1, result.getPage());
+        assertEquals(25, result.getSize());
+        assertEquals("ACTIVE01", result.getItems().get(0).getShareCode());
     }
 }

@@ -10,6 +10,8 @@ import com.lan4jn.file.model.UserShareMessage;
 import com.lan4jn.file.repository.UserRepository;
 import com.lan4jn.file.repository.UserShareMessageRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -53,11 +55,20 @@ public class UserShareMessageService {
     }
 
     public PageResult<UserShareMessage> listInbox(String username, int page, int size) {
+        return listInbox(username, page, size, false);
+    }
+
+    public PageResult<UserShareMessage> listInbox(String username, int page, int size, boolean validOnly) {
         User user = requireUser(username);
-        List<UserShareMessage> messages = userShareMessageRepository
-                .findByRecipientUserIdAndDeletedFalseOrderByCreateTimeDesc(user.getId());
         int normalizedPage = page <= 0 ? 1 : page;
         int normalizedSize = size <= 0 ? 20 : size;
+        if (validOnly) {
+            Page<UserShareMessage> messagePage = userShareMessageRepository.findValidShareMessagesByRecipientUserId(
+                    user.getId(), LocalDateTime.now(), PageRequest.of(normalizedPage - 1, normalizedSize));
+            return new PageResult<>(messagePage.getContent(), messagePage.getTotalElements(), normalizedPage, normalizedSize);
+        }
+        List<UserShareMessage> messages = userShareMessageRepository
+                .findByRecipientUserIdAndDeletedFalseOrderByCreateTimeDesc(user.getId());
         int fromIndex = Math.min((normalizedPage - 1) * normalizedSize, messages.size());
         int toIndex = Math.min(fromIndex + normalizedSize, messages.size());
         return new PageResult<>(messages.subList(fromIndex, toIndex), messages.size(), normalizedPage, normalizedSize);
