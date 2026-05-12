@@ -24,6 +24,8 @@ import java.util.UUID;
 final class FileCommandService {
 
     private static final Logger log = LoggerFactory.getLogger(FileCommandService.class);
+    private static final int DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS = 6;
+    private static final long DIRECT_UPLOAD_CONFIRM_RETRY_INTERVAL_MS = 300L;
 
     private final MinioClient minioClient;
     private final FileDomainSupport support;
@@ -80,9 +82,7 @@ final class FileCommandService {
                                         Long expectedSize,
                                         String publicUrl) {
         try {
-            StatObjectResponse stat = minioClient.statObject(
-                    StatObjectArgs.builder().bucket(bucket).object(objectName).build()
-            );
+            StatObjectResponse stat = statDirectUploadObjectWithRetry(bucket, objectName);
             if (expectedSize != null && expectedSize >= 0 && stat.size() != expectedSize) {
                 throw new RuntimeException("上传文件大小校验失败");
             }
@@ -104,6 +104,52 @@ final class FileCommandService {
             log.error("Failed to complete direct upload: {}/{}", bucket, objectName, e);
             throw new RuntimeException("确认上传失败: " + e.getMessage(), e);
         }
+    }
+
+    private StatObjectResponse statDirectUploadObjectWithRetry(String bucket, String objectName) throws Exception {
+        Exception lastException = null;
+        for (int attempt = 1; attempt <= DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS; attempt++) {
+            try {
+                return minioClient.statObject(
+                        StatObjectArgs.builder().bucket(bucket).object(objectName).build()
+                );
+            } catch (Exception e) {
+                lastException = e;
+                if (!isObjectTemporarilyInvisible(e) || attempt >= DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS) {
+                    throw e;
+                }
+                log.warn("Direct upload object not visible yet, retrying statObject: {}/{} attempt {}/{}",
+                        bucket, objectName, attempt, DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS);
+                sleepBeforeDirectUploadConfirmRetry();
+            }
+        }
+        throw lastException;
+    }
+
+    private void sleepBeforeDirectUploadConfirmRetry() {
+        try {
+            Thread.sleep(DIRECT_UPLOAD_CONFIRM_RETRY_INTERVAL_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("确认上传被中断", e);
+        }
+    }
+
+    private boolean isObjectTemporarilyInvisible(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase();
+                if (normalized.contains("object does not exist")
+                        || normalized.contains("nosuchkey")
+                        || normalized.contains("not found")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     void deleteFile(String objectName, String bucket, String defaultBucket) {

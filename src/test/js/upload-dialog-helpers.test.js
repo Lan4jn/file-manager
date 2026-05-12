@@ -76,3 +76,17 @@ test('should apply batch rename rule to pending files', () => {
     assert.equal(renamed[0].targetName, 'new-a-v2.md');
     assert.equal(renamed[1].targetName, 'new-b-v2.md');
 });
+
+test('should fallback application upload when direct upload confirmation reports missing object', () => {
+    assert.equal(
+        helpers.shouldFallbackToApplicationUpload({ message: '确认上传失败: Object does not exist' }),
+        true
+    );
+});
+
+test('should not fallback application upload when upload is cancelled', () => {
+    assert.equal(
+        helpers.shouldFallbackToApplicationUpload({ message: '上传已取消' }),
+        false
+    );
+});

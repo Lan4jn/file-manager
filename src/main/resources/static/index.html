@@ -612,6 +612,9 @@
                         </div>
                         <el-tabs v-model="shareTab">
                             <el-tab-pane label="我的分享" name="my-shares">
+                                <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+                                    <el-checkbox v-model="shareValidOnly" @change="handleShareValidOnlyChange">仅显示有效分享</el-checkbox>
+                                </div>
                                 <el-table :data="shareList" v-loading="shareLoading" @expand-change="handleShareExpand">
                                     <el-table-column type="expand" width="54">
                                         <template #default="{ row }">
@@ -693,6 +696,17 @@
                                         </template>
                                     </el-table-column>
                                 </el-table>
+                                <div class="pagination-container">
+                                    <el-pagination
+                                        v-model:current-page="sharePage"
+                                        v-model:page-size="sharePageSize"
+                                        :page-sizes="[25, 50, 100, 200]"
+                                        :total="shareTotal"
+                                        layout="total, sizes, prev, pager, next, jumper"
+                                        @size-change="handleShareSizeChange"
+                                        @current-change="handleSharePageChange"
+                                    />
+                                </div>
                             </el-tab-pane>
                             <el-tab-pane name="inbox">
                                 <template #label>
@@ -701,6 +715,9 @@
                                         <el-badge v-if="inboxUnreadCount > 0" :value="inboxUnreadCount" type="danger" />
                                     </span>
                                 </template>
+                                <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+                                    <el-checkbox v-model="inboxValidOnly" @change="handleInboxValidOnlyChange">仅显示有效分享</el-checkbox>
+                                </div>
                                 <el-table :data="inboxList" v-loading="inboxLoading">
                                     <el-table-column prop="title" label="标题"></el-table-column>
                                     <el-table-column prop="senderUsername" label="分享人" width="140"></el-table-column>
@@ -719,6 +736,17 @@
                                         </template>
                                     </el-table-column>
                                 </el-table>
+                                <div class="pagination-container">
+                                    <el-pagination
+                                        v-model:current-page="inboxPage"
+                                        v-model:page-size="inboxPageSize"
+                                        :page-sizes="[25, 50, 100, 200]"
+                                        :total="inboxTotal"
+                                        layout="total, sizes, prev, pager, next, jumper"
+                                        @size-change="handleInboxSizeChange"
+                                        @current-change="handleInboxPageChange"
+                                    />
+                                </div>
                             </el-tab-pane>
                         </el-tabs>
                     </div>
@@ -1980,6 +2008,7 @@
     <script src="./js/workbench-helpers.js"></script>
     <script src="./js/share-banner-helpers.js"></script>
     <script src="./js/share-management-helpers.js"></script>
+    <script src="./js/share-pagination-helpers.js"></script>
     <script src="./js/rename-helpers.js"></script>
     <script src="./js/url-helpers.js"></script>
     <script src="./js/message-center-helpers.js"></script>

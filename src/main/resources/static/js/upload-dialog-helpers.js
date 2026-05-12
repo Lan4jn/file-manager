@@ -84,11 +84,23 @@
         });
     }
 
+    function shouldFallbackToApplicationUpload(error) {
+        var message = String(error && error.message || '').toLowerCase();
+        if (!message || message.indexOf('上传已取消') >= 0) {
+            return false;
+        }
+        return message.indexOf('object does not exist') >= 0
+            || message.indexOf('no such key') >= 0
+            || message.indexOf('nosuchkey') >= 0
+            || message.indexOf('not found') >= 0;
+    }
+
     var exported = {
         normalizePendingUploadFiles: normalizePendingUploadFiles,
         mergePendingUploadFiles: mergePendingUploadFiles,
         clearClosedUploadTasks: clearClosedUploadTasks,
-        applyBatchRename: applyBatchRename
+        applyBatchRename: applyBatchRename,
+        shouldFallbackToApplicationUpload: shouldFallbackToApplicationUpload
     };
 
     if (typeof module !== 'undefined' && module.exports) {

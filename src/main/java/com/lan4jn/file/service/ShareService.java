@@ -1,5 +1,6 @@
 package com.lan4jn.file.service;
 
+import com.lan4jn.file.common.PageResult;
 import com.lan4jn.file.dto.CreateShareRequest;
 import com.lan4jn.file.model.FileInfo;
 import com.lan4jn.file.model.ShareAccessInfo;
@@ -136,6 +137,10 @@ public class ShareService {
 
     public List<ShareLink> getShareLinksByUser(String createBy) {
         return shareLinkService.getShareLinksByUser(createBy);
+    }
+
+    public PageResult<ShareLink> getShareLinksByUser(String createBy, int page, int size, boolean validOnly) {
+        return shareLinkService.getShareLinksByUser(createBy, page, size, validOnly);
     }
 
     public void cleanupExpiredShares() {

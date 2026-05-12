@@ -1,5 +1,6 @@
 package com.lan4jn.file.service;
 
+import com.lan4jn.file.common.PageResult;
 import com.lan4jn.file.dto.CreateShareRequest;
 import com.lan4jn.file.entity.Role;
 import com.lan4jn.file.entity.User;
@@ -9,6 +10,8 @@ import com.lan4jn.file.repository.UserRepository;
 import com.lan4jn.file.repository.UserShareMessageRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -59,6 +62,40 @@ class UserShareMessageServiceTest {
 
         assertSame(expectedLink, actualLink);
         verify(shareService).peekShareInfo("SHARE-001", null);
+    }
+
+    @Test
+    void shouldListOnlyValidShareMessagesWhenValidOnlyEnabled() {
+        UserRepository userRepository = mock(UserRepository.class);
+        UserShareMessageRepository messageRepository = mock(UserShareMessageRepository.class);
+        ShareService shareService = mock(ShareService.class);
+
+        User user = new User();
+        user.setId(42L);
+        user.setUsername("recipient");
+
+        UserShareMessage message = new UserShareMessage();
+        message.setId(7L);
+        message.setRecipientUserId(42L);
+        message.setMessageType("SHARE");
+        message.setShareCode("ACTIVE01");
+
+        when(userRepository.findByUsername("recipient")).thenReturn(Optional.of(user));
+        when(messageRepository.findValidShareMessagesByRecipientUserId(
+                eq(42L),
+                any(LocalDateTime.class),
+                eq(PageRequest.of(0, 25))
+        )).thenReturn(new PageImpl<>(List.of(message), PageRequest.of(0, 25), 1));
+
+        UserShareMessageService service = new UserShareMessageService(
+                userRepository, messageRepository, shareService);
+
+        PageResult<UserShareMessage> result = service.listInbox("recipient", 1, 25, true);
+
+        assertEquals(1L, result.getTotal());
+        assertEquals(1, result.getPage());
+        assertEquals(25, result.getSize());
+        assertEquals("ACTIVE01", result.getItems().get(0).getShareCode());
     }
 
     @Test

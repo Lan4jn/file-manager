@@ -142,7 +142,9 @@ const uploadDialogHelpers = window.UploadDialogHelpers || {
             });
         return merged;
     },
-    clearClosedUploadTasks: (tasks) => (tasks || []).filter((task) => task && task.status === 'running')
+    clearClosedUploadTasks: (tasks) => (tasks || []).filter((task) => task && task.status === 'running'),
+    applyBatchRename: (items) => items || [],
+    shouldFallbackToApplicationUpload: () => false
 };
 const fileActionVisibilityHelpers = window.FileActionVisibilityHelpers || {
     getRowActionMeta: (code) => ({ code, label: code, icon: '' }),
@@ -190,6 +192,10 @@ const shareManagementHelpers = window.ShareManagementHelpers || {
     buildVisibleShareContent: (items) => ({ visibleItems: items || [], hiddenCount: 0, hiddenItems: [] }),
     formatShareTargetType: (share) => share && share.targetType === 'USER' ? '分享到用户' : '分享到链接',
     formatShareItemsErrorMessage: (error) => '加载失败：' + (error?.response?.data?.message || error?.message || '分享内容加载失败，请稍后重试')
+};
+const sharePaginationHelpers = window.SharePaginationHelpers || {
+    buildPagedShareParams: (page, size, validOnly) => ({ page: page || 1, size: size || 25, validOnly: !!validOnly }),
+    resolvePageAfterFilterChange: () => 1
 };
 const renameHelpers = window.RenameHelpers || {
     validateRenameTargetName: () => '',
@@ -471,6 +477,10 @@ const filePageSize = ref(25);
 
         // Lists
         const shareList = ref([]);
+        const sharePage = ref(1);
+        const sharePageSize = ref(25);
+        const shareTotal = ref(0);
+        const shareValidOnly = ref(false);
         const renameState = ref({
             sourcePath: '',
             targetName: '',
@@ -479,6 +489,10 @@ const filePageSize = ref(25);
         });
         const shareTab = ref('my-shares');
         const inboxList = ref([]);
+        const inboxPage = ref(1);
+        const inboxPageSize = ref(25);
+        const inboxTotal = ref(0);
+        const inboxValidOnly = ref(false);
         const inboxLoading = ref(false);
         const recipientList = ref([]);
         const recipientLoading = ref(false);
@@ -1189,6 +1203,9 @@ const filePageSize = ref(25);
                 } catch (error) {
                     if (error.message === '上传已取消') {
                         throw error;
+                    }
+                    if (uploadDialogHelpers.shouldFallbackToApplicationUpload(error)) {
+                        return uploadThroughApplication();
                     }
                     if (session.uploadToken) {
                         throw new Error('文件已上传到对象存储，但上传确认失败: ' + extractUploadErrorMessage(error, '请稍后重试'));
@@ -3675,9 +3692,17 @@ const filePageSize = ref(25);
         const loadShares = async () => {
             shareLoading.value = true;
             try {
-                const res = await api.get('/share/list');
+                const res = await api.get('/share/list', {
+                    params: sharePaginationHelpers.buildPagedShareParams(
+                        sharePage.value,
+                        sharePageSize.value,
+                        shareValidOnly.value
+                    )
+                });
                 if (res.code === 200) {
-                    shareList.value = (res.data || []).map(item => {
+                    const pageData = res.data || { items: [], total: 0 };
+                    shareTotal.value = pageData.total || 0;
+                    shareList.value = (pageData.items || []).map(item => {
                         const contentItems = shareManagementHelpers.normalizeShareContentItems(item);
                         const visibleContent = shareManagementHelpers.buildVisibleShareContent(contentItems, 3);
                         return {
@@ -3708,6 +3733,22 @@ const filePageSize = ref(25);
             } finally {
                 shareLoading.value = false;
             }
+        };
+
+        const handleShareValidOnlyChange = () => {
+            sharePage.value = sharePaginationHelpers.resolvePageAfterFilterChange(sharePage.value);
+            loadShares();
+        };
+
+        const handleShareSizeChange = (val) => {
+            sharePageSize.value = val;
+            sharePage.value = 1;
+            loadShares();
+        };
+
+        const handleSharePageChange = (val) => {
+            sharePage.value = val;
+            loadShares();
         };
 
         const copyShareLink = (share, mode = 'notice') => {
@@ -3769,10 +3810,16 @@ const filePageSize = ref(25);
             inboxLoading.value = true;
             try {
                 const res = await api.get('/messages/inbox', {
-                    params: { page: 1, size: 100 }
+                    params: sharePaginationHelpers.buildPagedShareParams(
+                        inboxPage.value,
+                        inboxPageSize.value,
+                        inboxValidOnly.value
+                    )
                 });
                 if (res.code === 200) {
-                    inboxList.value = (res.data.items || []).map(item => formatInboxMessage(item));
+                    const pageData = res.data || { items: [], total: 0 };
+                    inboxTotal.value = pageData.total || 0;
+                    inboxList.value = (pageData.items || []).map(item => formatInboxMessage(item));
                     syncWorkbenchShareReminders();
                 }
             } catch (error) {
@@ -3780,6 +3827,22 @@ const filePageSize = ref(25);
             } finally {
                 inboxLoading.value = false;
             }
+        };
+
+        const handleInboxValidOnlyChange = () => {
+            inboxPage.value = sharePaginationHelpers.resolvePageAfterFilterChange(inboxPage.value);
+            loadInbox();
+        };
+
+        const handleInboxSizeChange = (val) => {
+            inboxPageSize.value = val;
+            inboxPage.value = 1;
+            loadInbox();
+        };
+
+        const handleInboxPageChange = (val) => {
+            inboxPage.value = val;
+            loadInbox();
         };
 
         const openInboxShare = async (message) => {
@@ -4867,8 +4930,22 @@ const filePageSize = ref(25);
             copyShareLink,
             deleteShare,
             cancelShare,
+            sharePage,
+            sharePageSize,
+            shareTotal,
+            shareValidOnly,
+            handleShareValidOnlyChange,
+            handleShareSizeChange,
+            handleSharePageChange,
             handleShareExpand,
             loadInbox,
+            inboxPage,
+            inboxPageSize,
+            inboxTotal,
+            inboxValidOnly,
+            handleInboxValidOnlyChange,
+            handleInboxSizeChange,
+            handleInboxPageChange,
             openInboxShare,
             markInboxRead,
             deleteInboxMessage,

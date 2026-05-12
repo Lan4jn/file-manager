@@ -1,5 +1,6 @@
 package com.lan4jn.file.controller;
 
+import com.lan4jn.file.common.PageResult;
 import com.lan4jn.file.common.Result;
 import com.lan4jn.file.dto.CreateShareRequest;
 import com.lan4jn.file.model.FileInfo;
@@ -270,9 +271,12 @@ public class ShareController {
     }
 
     @GetMapping("/list")
-    public Result<List<ShareLink>> getShareLinks(Authentication authentication) {
+    public Result<PageResult<ShareLink>> getShareLinks(Authentication authentication,
+                                                       @RequestParam(value = "page", required = false, defaultValue = "1") int page,
+                                                       @RequestParam(value = "size", required = false, defaultValue = "25") int size,
+                                                       @RequestParam(value = "validOnly", required = false, defaultValue = "false") boolean validOnly) {
         permissionAssertService.assertApiPermission(PermissionCodes.API_SHARE_MANAGE);
-        return Result.success(shareService.getShareLinksByUser(authentication.getName()));
+        return Result.success(shareService.getShareLinksByUser(authentication.getName(), page, size, validOnly));
     }
 
     private String resolveBucket(String bucket) {
