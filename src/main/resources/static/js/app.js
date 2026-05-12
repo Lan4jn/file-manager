@@ -142,7 +142,9 @@ const uploadDialogHelpers = window.UploadDialogHelpers || {
             });
         return merged;
     },
-    clearClosedUploadTasks: (tasks) => (tasks || []).filter((task) => task && task.status === 'running')
+    clearClosedUploadTasks: (tasks) => (tasks || []).filter((task) => task && task.status === 'running'),
+    applyBatchRename: (items) => items || [],
+    shouldFallbackToApplicationUpload: () => false
 };
 const fileActionVisibilityHelpers = window.FileActionVisibilityHelpers || {
     getRowActionMeta: (code) => ({ code, label: code, icon: '' }),
@@ -1201,6 +1203,9 @@ const filePageSize = ref(25);
                 } catch (error) {
                     if (error.message === '上传已取消') {
                         throw error;
+                    }
+                    if (uploadDialogHelpers.shouldFallbackToApplicationUpload(error)) {
+                        return uploadThroughApplication();
                     }
                     if (session.uploadToken) {
                         throw new Error('文件已上传到对象存储，但上传确认失败: ' + extractUploadErrorMessage(error, '请稍后重试'));

@@ -2,6 +2,7 @@ package com.lan4jn.file.service;
 
 import io.minio.MinioClient;
 import io.minio.Result;
+import io.minio.StatObjectResponse;
 import io.minio.messages.Item;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,31 @@ class FileCommandServiceTest {
 
         assertTrue(exception.getMessage().contains("exe"));
         verifyNoInteractions(minioClient);
+    }
+
+    @Test
+    void shouldRetryCompleteDirectUploadWhenObjectIsTemporarilyInvisible() throws Exception {
+        StatObjectResponse stat = mock(StatObjectResponse.class);
+        when(stat.size()).thenReturn(128L);
+        when(stat.contentType()).thenReturn("application/gzip");
+        when(minioClient.statObject(any()))
+                .thenThrow(new RuntimeException("Object does not exist"))
+                .thenThrow(new RuntimeException("Object does not exist"))
+                .thenReturn(stat);
+        when(support.buildUploadResponse(
+                "docs/app.tar.gz",
+                "app.tar.gz",
+                128L,
+                "application/gzip",
+                "bucket-a",
+                "http://public",
+                stat
+        )).thenReturn(new com.lan4jn.file.dto.UploadResponse());
+
+        fileCommandService.completeDirectUpload(
+                "bucket-a", "docs/app.tar.gz", "app.tar.gz", "application/gzip", 128L, "http://public");
+
+        verify(minioClient, org.mockito.Mockito.times(3)).statObject(any());
     }
 
     @Test
