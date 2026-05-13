@@ -82,6 +82,14 @@ test('should fallback application upload when direct upload confirmation reports
         helpers.shouldFallbackToApplicationUpload({ message: '确认上传失败: Object does not exist' }),
         true
     );
+    assert.equal(
+        helpers.shouldFallbackToApplicationUpload({ message: 'The specified key does not exist' }),
+        true
+    );
+    assert.equal(
+        helpers.shouldFallbackToApplicationUpload({ message: '对象不存在' }),
+        true
+    );
 });
 
 test('should not fallback application upload when upload is cancelled', () => {

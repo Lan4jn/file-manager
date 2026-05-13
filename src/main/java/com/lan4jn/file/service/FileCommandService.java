@@ -24,8 +24,8 @@ import java.util.UUID;
 final class FileCommandService {
 
     private static final Logger log = LoggerFactory.getLogger(FileCommandService.class);
-    private static final int DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS = 6;
-    private static final long DIRECT_UPLOAD_CONFIRM_RETRY_INTERVAL_MS = 300L;
+    private static final int UPLOAD_CONFIRM_MAX_ATTEMPTS = 10;
+    private static final long UPLOAD_CONFIRM_RETRY_INTERVAL_MS = 500L;
 
     private final MinioClient minioClient;
     private final FileDomainSupport support;
@@ -48,8 +48,8 @@ final class FileCommandService {
                             .build()
             );
 
-            StatObjectResponse stat = minioClient.statObject(
-                    StatObjectArgs.builder().bucket(preparedUpload.getBucket()).object(preparedUpload.getObjectName()).build());
+            StatObjectResponse stat = statUploadedObjectWithRetry(
+                    preparedUpload.getBucket(), preparedUpload.getObjectName());
             log.info("File uploaded successfully: {}", preparedUpload.getObjectName());
             return support.buildUploadResponse(
                     preparedUpload.getObjectName(),
@@ -82,7 +82,7 @@ final class FileCommandService {
                                         Long expectedSize,
                                         String publicUrl) {
         try {
-            StatObjectResponse stat = statDirectUploadObjectWithRetry(bucket, objectName);
+            StatObjectResponse stat = statUploadedObjectWithRetry(bucket, objectName);
             if (expectedSize != null && expectedSize >= 0 && stat.size() != expectedSize) {
                 throw new RuntimeException("上传文件大小校验失败");
             }
@@ -106,20 +106,20 @@ final class FileCommandService {
         }
     }
 
-    private StatObjectResponse statDirectUploadObjectWithRetry(String bucket, String objectName) throws Exception {
+    private StatObjectResponse statUploadedObjectWithRetry(String bucket, String objectName) throws Exception {
         Exception lastException = null;
-        for (int attempt = 1; attempt <= DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= UPLOAD_CONFIRM_MAX_ATTEMPTS; attempt++) {
             try {
                 return minioClient.statObject(
                         StatObjectArgs.builder().bucket(bucket).object(objectName).build()
                 );
             } catch (Exception e) {
                 lastException = e;
-                if (!isObjectTemporarilyInvisible(e) || attempt >= DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS) {
+                if (!isObjectTemporarilyInvisible(e) || attempt >= UPLOAD_CONFIRM_MAX_ATTEMPTS) {
                     throw e;
                 }
-                log.warn("Direct upload object not visible yet, retrying statObject: {}/{} attempt {}/{}",
-                        bucket, objectName, attempt, DIRECT_UPLOAD_CONFIRM_MAX_ATTEMPTS);
+                log.warn("Uploaded object not visible yet, retrying statObject: {}/{} attempt {}/{}",
+                        bucket, objectName, attempt, UPLOAD_CONFIRM_MAX_ATTEMPTS);
                 sleepBeforeDirectUploadConfirmRetry();
             }
         }
@@ -128,7 +128,7 @@ final class FileCommandService {
 
     private void sleepBeforeDirectUploadConfirmRetry() {
         try {
-            Thread.sleep(DIRECT_UPLOAD_CONFIRM_RETRY_INTERVAL_MS);
+            Thread.sleep(UPLOAD_CONFIRM_RETRY_INTERVAL_MS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("确认上传被中断", e);
@@ -143,7 +143,9 @@ final class FileCommandService {
                 String normalized = message.toLowerCase();
                 if (normalized.contains("object does not exist")
                         || normalized.contains("nosuchkey")
-                        || normalized.contains("not found")) {
+                        || normalized.contains("not found")
+                        || normalized.contains("key does not exist")
+                        || normalized.contains("对象不存在")) {
                     return true;
                 }
             }

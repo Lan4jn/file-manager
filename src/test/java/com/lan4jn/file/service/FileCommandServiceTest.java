@@ -53,6 +53,37 @@ class FileCommandServiceTest {
     }
 
     @Test
+    void shouldRetryUploadFileConfirmationWhenObjectIsTemporarilyInvisible() throws Exception {
+        MultipartFile multipartFile = mock(MultipartFile.class);
+        StatObjectResponse stat = mock(StatObjectResponse.class);
+        when(multipartFile.getOriginalFilename()).thenReturn("large.zip");
+        when(multipartFile.getSize()).thenReturn(256L);
+        when(multipartFile.getContentType()).thenReturn("application/zip");
+        when(multipartFile.getInputStream()).thenReturn(new java.io.ByteArrayInputStream(new byte[0]));
+        when(support.prepareUpload("large.zip", 256L, "docs", "", "bucket-a"))
+                .thenReturn(new FileDomainSupport.PreparedUpload("bucket-a", "docs/large.zip", "large.zip", 256L));
+        when(stat.size()).thenReturn(256L);
+        when(stat.contentType()).thenReturn("application/zip");
+        when(minioClient.statObject(any()))
+                .thenThrow(new RuntimeException("The specified key does not exist"))
+                .thenThrow(new RuntimeException("对象不存在"))
+                .thenReturn(stat);
+        when(support.buildUploadResponse(
+                "docs/large.zip",
+                "large.zip",
+                256L,
+                "application/zip",
+                "bucket-a",
+                "http://public",
+                stat
+        )).thenReturn(new com.lan4jn.file.dto.UploadResponse());
+
+        fileCommandService.uploadFile(multipartFile, "docs", "", "bucket-a", "http://public");
+
+        verify(minioClient, org.mockito.Mockito.times(3)).statObject(any());
+    }
+
+    @Test
     void shouldRetryCompleteDirectUploadWhenObjectIsTemporarilyInvisible() throws Exception {
         StatObjectResponse stat = mock(StatObjectResponse.class);
         when(stat.size()).thenReturn(128L);

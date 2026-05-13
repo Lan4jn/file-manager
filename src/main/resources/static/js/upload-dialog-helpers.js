@@ -92,7 +92,9 @@
         return message.indexOf('object does not exist') >= 0
             || message.indexOf('no such key') >= 0
             || message.indexOf('nosuchkey') >= 0
-            || message.indexOf('not found') >= 0;
+            || message.indexOf('not found') >= 0
+            || message.indexOf('key does not exist') >= 0
+            || message.indexOf('对象不存在') >= 0;
     }
 
     var exported = {
