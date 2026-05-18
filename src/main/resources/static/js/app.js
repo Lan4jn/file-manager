@@ -1102,27 +1102,70 @@ const filePageSize = ref(25);
             }
         };
 
+        const createUploadTraceId = () => {
+            const randomPart = Math.random().toString(36).slice(2, 10);
+            return 'up-' + Date.now().toString(36) + '-' + randomPart;
+        };
+
+        const logUploadTrace = (traceId, stage, detail = {}) => {
+            if (!window.console || typeof window.console.info !== 'function') {
+                return;
+            }
+            window.console.info('[upload-trace]', Object.assign({
+                traceId,
+                stage,
+                time: new Date().toISOString()
+            }, detail));
+        };
+
         const uploadFileRequest = async ({ file, onProgress, onXhr, targetFileName }) => {
-            const sessionRes = await api.post(transferUiHelpers.resolveUploadSessionUrl(), {
-                fileName: targetFileName || file.name,
+            const uploadTraceId = createUploadTraceId();
+            const resolvedTargetFileName = targetFileName || file.name;
+            logUploadTrace(uploadTraceId, 'session:start', {
                 originalFileName: file.name,
-                targetFileName: targetFileName || file.name,
+                targetFileName: resolvedTargetFileName,
                 size: file.size,
                 contentType: file.type || 'application/octet-stream',
                 folder: currentFolder.value,
                 bucket: currentBucket.value
             });
+            const sessionRes = await api.post(transferUiHelpers.resolveUploadSessionUrl(), {
+                fileName: resolvedTargetFileName,
+                originalFileName: file.name,
+                targetFileName: resolvedTargetFileName,
+                size: file.size,
+                contentType: file.type || 'application/octet-stream',
+                folder: currentFolder.value,
+                bucket: currentBucket.value,
+                uploadTraceId
+            });
             const session = sessionRes.data || sessionRes || {};
+            logUploadTrace(uploadTraceId, 'session:created', {
+                mode: session.mode,
+                bucket: session.bucket,
+                objectName: session.objectName,
+                fileName: session.fileName,
+                hasUploadUrl: !!session.uploadUrl,
+                hasUploadToken: !!session.uploadToken
+            });
             const retryCompleteUpload = async (uploadToken, maxAttempts = 3) => {
                 let lastError = null;
                 for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                     try {
+                        logUploadTrace(uploadTraceId, 'complete:start', { attempt, maxAttempts });
                         const completeRes = await api.post(transferUiHelpers.resolveUploadCompleteUrl(), {
-                            uploadToken
+                            uploadToken,
+                            uploadTraceId
                         });
+                        logUploadTrace(uploadTraceId, 'complete:success', { attempt });
                         return completeRes;
                     } catch (error) {
                         lastError = error;
+                        logUploadTrace(uploadTraceId, 'complete:error', {
+                            attempt,
+                            maxAttempts,
+                            message: extractUploadErrorMessage(error, error.message || '上传确认失败')
+                        });
                         if (attempt < maxAttempts) {
                             await new Promise((resolve) => setTimeout(resolve, attempt * 500));
                         }
@@ -1133,6 +1176,11 @@ const filePageSize = ref(25);
 
             const uploadThroughApplication = () => new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
+                logUploadTrace(uploadTraceId, 'application:start', {
+                    originalFileName: file.name,
+                    targetFileName: resolvedTargetFileName,
+                    size: file.size
+                });
                 xhr.open('POST', uploadUrl.value, true);
                 if (typeof onXhr === 'function') {
                     onXhr(xhr);
@@ -1151,37 +1199,61 @@ const filePageSize = ref(25);
                     });
                 };
                 xhr.onload = () => {
+                    logUploadTrace(uploadTraceId, 'application:response', { status: xhr.status });
                     if (xhr.status >= 200 && xhr.status < 300) {
                         try {
                             const response = JSON.parse(xhr.responseText);
                             if (response.code === 200) {
+                                logUploadTrace(uploadTraceId, 'application:success', {
+                                    objectName: response.data && response.data.objectName,
+                                    fileName: response.data && response.data.fileName,
+                                    size: response.data && response.data.size
+                                });
                                 resolve({ xhr, response, mode: 'APPLICATION' });
                                 return;
                             }
+                            logUploadTrace(uploadTraceId, 'application:error', { message: response.message || '上传失败' });
                             reject(new Error(response.message || '上传失败'));
                         } catch (error) {
+                            logUploadTrace(uploadTraceId, 'application:error', { message: error.message || '响应解析失败' });
                             reject(error);
                         }
                         return;
                     }
                     try {
                         const response = JSON.parse(xhr.responseText);
+                        logUploadTrace(uploadTraceId, 'application:error', { status: xhr.status, message: response.message || '' });
                         reject(new Error(response.message || ('上传失败: HTTP ' + xhr.status)));
                     } catch (error) {
+                        logUploadTrace(uploadTraceId, 'application:error', { status: xhr.status, message: 'HTTP ' + xhr.status });
                         reject(new Error('上传失败: HTTP ' + xhr.status));
                     }
                 };
-                xhr.onerror = () => reject(new Error('网络错误'));
-                xhr.onabort = () => reject(new Error('上传已取消'));
+                xhr.onerror = () => {
+                    logUploadTrace(uploadTraceId, 'application:error', { message: '网络错误' });
+                    reject(new Error('网络错误'));
+                };
+                xhr.onabort = () => {
+                    logUploadTrace(uploadTraceId, 'application:abort');
+                    reject(new Error('上传已取消'));
+                };
                 const formData = new FormData();
                 formData.append('file', file);
                 Object.entries(uploadData.value || {}).forEach(([key, value]) => {
                     formData.append(key, value);
                 });
+                formData.append('targetFileName', resolvedTargetFileName);
+                formData.append('uploadTraceId', uploadTraceId);
                 xhr.send(formData);
             });
 
             const uploadDirectly = async () => {
+                logUploadTrace(uploadTraceId, 'direct:start', {
+                    bucket: session.bucket,
+                    objectName: session.objectName,
+                    fileName: session.fileName,
+                    size: file.size
+                });
                 await transferUiHelpers.uploadWithXhr({
                     url: session.uploadUrl,
                     method: 'PUT',
@@ -1190,7 +1262,16 @@ const filePageSize = ref(25);
                     onProgress,
                     onXhr
                 });
+                logUploadTrace(uploadTraceId, 'direct:put-success', {
+                    bucket: session.bucket,
+                    objectName: session.objectName
+                });
                 const completeRes = await retryCompleteUpload(session.uploadToken);
+                logUploadTrace(uploadTraceId, 'direct:success', {
+                    objectName: completeRes.data && completeRes.data.objectName,
+                    fileName: completeRes.data && completeRes.data.fileName,
+                    size: completeRes.data && completeRes.data.size
+                });
                 return {
                     response: { code: 200, data: completeRes.data || completeRes },
                     mode: 'DIRECT'
@@ -1205,6 +1286,9 @@ const filePageSize = ref(25);
                         throw error;
                     }
                     if (uploadDialogHelpers.shouldFallbackToApplicationUpload(error)) {
+                        logUploadTrace(uploadTraceId, 'direct:fallback-application', {
+                            message: extractUploadErrorMessage(error, error.message || '上传确认失败')
+                        });
                         return uploadThroughApplication();
                     }
                     if (session.uploadToken) {

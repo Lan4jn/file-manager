@@ -154,13 +154,18 @@ public class FileController {
     public Result<UploadResponse> upload(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "folder", required = false, defaultValue = "") String folder,
-            @RequestParam(value = "bucket", required = false, defaultValue = "") String bucket) {
+            @RequestParam(value = "bucket", required = false, defaultValue = "") String bucket,
+            @RequestParam(value = "targetFileName", required = false, defaultValue = "") String targetFileName,
+            @RequestParam(value = "uploadTraceId", required = false, defaultValue = "") String uploadTraceId) {
         folder = RequestValidationUtils.optionalText(folder, "folder");
         bucket = RequestValidationUtils.optionalText(bucket, "bucket");
+        targetFileName = RequestValidationUtils.optionalText(targetFileName, "targetFileName");
+        uploadTraceId = RequestValidationUtils.optionalText(uploadTraceId, "uploadTraceId");
         permissionAssertService.assertApiPermission(PermissionCodes.API_FILE_OPERATE);
         permissionAssertService.assertBucketPermission(resolveBucket(bucket), BucketAction.UPLOAD);
-        log.info("Uploading file: {}, folder: {}, bucket: {}", file.getOriginalFilename(), folder, bucket);
-        return Result.success(fileService.uploadFile(file, folder, bucket));
+        log.info("Upload request received, traceId: {}, originalFileName: {}, targetFileName: {}, size: {}, contentType: {}, folder: {}, bucket: {}",
+                uploadTraceId, file.getOriginalFilename(), targetFileName, file.getSize(), file.getContentType(), folder, bucket);
+        return Result.success(fileService.uploadFile(file, folder, bucket, targetFileName, uploadTraceId));
     }
 
     @GetMapping("/list")

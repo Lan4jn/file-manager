@@ -36,9 +36,28 @@ final class FileCommandService {
     }
 
     UploadResponse uploadFile(MultipartFile file, String folder, String bucket, String defaultBucket, String publicUrl) {
+        return uploadFile(file, folder, bucket, defaultBucket, publicUrl, null, null);
+    }
+
+    UploadResponse uploadFile(MultipartFile file,
+                              String folder,
+                              String bucket,
+                              String defaultBucket,
+                              String publicUrl,
+                              String targetFileName,
+                              String uploadTraceId) {
+        long startedAt = System.currentTimeMillis();
         try {
+            String requestedFileName = normalizeText(targetFileName) != null
+                    ? normalizeText(targetFileName)
+                    : file.getOriginalFilename();
+            log.info("Application upload preparing, traceId: {}, originalFileName: {}, requestedFileName: {}, size: {}, contentType: {}, folder: {}, bucket: {}",
+                    uploadTraceId, file.getOriginalFilename(), requestedFileName, file.getSize(), file.getContentType(), folder, bucket);
             FileDomainSupport.PreparedUpload preparedUpload =
-                    support.prepareUpload(file.getOriginalFilename(), file.getSize(), folder, bucket, defaultBucket);
+                    support.prepareUpload(requestedFileName, file.getSize(), folder, bucket, defaultBucket);
+            log.info("Application upload prepared, traceId: {}, resolvedBucket: {}, objectName: {}, fileName: {}",
+                    uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), preparedUpload.getFileName());
+            long putStartedAt = System.currentTimeMillis();
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(preparedUpload.getBucket())
@@ -47,10 +66,13 @@ final class FileCommandService {
                             .contentType(file.getContentType())
                             .build()
             );
+            log.info("Application upload putObject completed, traceId: {}, bucket: {}, objectName: {}, elapsedMs: {}",
+                    uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), System.currentTimeMillis() - putStartedAt);
 
             StatObjectResponse stat = statUploadedObjectWithRetry(
-                    preparedUpload.getBucket(), preparedUpload.getObjectName());
-            log.info("File uploaded successfully: {}", preparedUpload.getObjectName());
+                    preparedUpload.getBucket(), preparedUpload.getObjectName(), uploadTraceId);
+            log.info("Application upload confirmed, traceId: {}, bucket: {}, objectName: {}, statSize: {}, statContentType: {}, totalElapsedMs: {}",
+                    uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), stat.size(), stat.contentType(), System.currentTimeMillis() - startedAt);
             return support.buildUploadResponse(
                     preparedUpload.getObjectName(),
                     preparedUpload.getFileName(),
@@ -60,9 +82,12 @@ final class FileCommandService {
                     publicUrl,
                     stat);
         } catch (RuntimeException e) {
+            log.error("Application upload failed, traceId: {}, originalFileName: {}, targetFileName: {}, folder: {}, bucket: {}, elapsedMs: {}, message: {}",
+                    uploadTraceId, file.getOriginalFilename(), targetFileName, folder, bucket, System.currentTimeMillis() - startedAt, e.getMessage(), e);
             throw e;
         } catch (Exception e) {
-            log.error("Failed to upload file", e);
+            log.error("Application upload failed, traceId: {}, originalFileName: {}, targetFileName: {}, folder: {}, bucket: {}, elapsedMs: {}, message: {}",
+                    uploadTraceId, file.getOriginalFilename(), targetFileName, folder, bucket, System.currentTimeMillis() - startedAt, e.getMessage(), e);
             throw new RuntimeException("文件上传失败: " + e.getMessage(), e);
         }
     }
@@ -81,15 +106,30 @@ final class FileCommandService {
                                         String contentType,
                                         Long expectedSize,
                                         String publicUrl) {
+        return completeDirectUpload(bucket, objectName, fileName, contentType, expectedSize, publicUrl, null);
+    }
+
+    UploadResponse completeDirectUpload(String bucket,
+                                        String objectName,
+                                        String fileName,
+                                        String contentType,
+                                        Long expectedSize,
+                                        String publicUrl,
+                                        String uploadTraceId) {
+        long startedAt = System.currentTimeMillis();
         try {
-            StatObjectResponse stat = statUploadedObjectWithRetry(bucket, objectName);
+            log.info("Direct upload confirmation started, traceId: {}, bucket: {}, objectName: {}, fileName: {}, expectedSize: {}, contentType: {}",
+                    uploadTraceId, bucket, objectName, fileName, expectedSize, contentType);
+            StatObjectResponse stat = statUploadedObjectWithRetry(bucket, objectName, uploadTraceId);
             if (expectedSize != null && expectedSize >= 0 && stat.size() != expectedSize) {
+                log.error("Direct upload size mismatch, traceId: {}, bucket: {}, objectName: {}, expectedSize: {}, actualSize: {}",
+                        uploadTraceId, bucket, objectName, expectedSize, stat.size());
                 throw new RuntimeException("上传文件大小校验失败");
             }
             String resolvedContentType = stat.contentType() == null || stat.contentType().isBlank()
                     ? contentType
                     : stat.contentType();
-            return support.buildUploadResponse(
+            UploadResponse response = support.buildUploadResponse(
                     objectName,
                     fileName,
                     stat.size(),
@@ -98,32 +138,52 @@ final class FileCommandService {
                     publicUrl,
                     stat
             );
+            log.info("Direct upload confirmation completed, traceId: {}, bucket: {}, objectName: {}, statSize: {}, statContentType: {}, elapsedMs: {}",
+                    uploadTraceId, bucket, objectName, stat.size(), stat.contentType(), System.currentTimeMillis() - startedAt);
+            return response;
         } catch (RuntimeException e) {
+            log.error("Direct upload confirmation failed, traceId: {}, bucket: {}, objectName: {}, fileName: {}, expectedSize: {}, elapsedMs: {}, message: {}",
+                    uploadTraceId, bucket, objectName, fileName, expectedSize, System.currentTimeMillis() - startedAt, e.getMessage(), e);
             throw e;
         } catch (Exception e) {
-            log.error("Failed to complete direct upload: {}/{}", bucket, objectName, e);
+            log.error("Direct upload confirmation failed, traceId: {}, bucket: {}, objectName: {}, fileName: {}, expectedSize: {}, elapsedMs: {}, message: {}",
+                    uploadTraceId, bucket, objectName, fileName, expectedSize, System.currentTimeMillis() - startedAt, e.getMessage(), e);
             throw new RuntimeException("确认上传失败: " + e.getMessage(), e);
         }
     }
 
-    private StatObjectResponse statUploadedObjectWithRetry(String bucket, String objectName) throws Exception {
+    private StatObjectResponse statUploadedObjectWithRetry(String bucket, String objectName, String uploadTraceId) throws Exception {
         Exception lastException = null;
         for (int attempt = 1; attempt <= UPLOAD_CONFIRM_MAX_ATTEMPTS; attempt++) {
             try {
-                return minioClient.statObject(
+                StatObjectResponse stat = minioClient.statObject(
                         StatObjectArgs.builder().bucket(bucket).object(objectName).build()
                 );
+                if (attempt > 1) {
+                    log.info("Uploaded object visible after retry, traceId: {}, bucket: {}, objectName: {}, attempt: {}, statSize: {}, statContentType: {}",
+                            uploadTraceId, bucket, objectName, attempt, stat.size(), stat.contentType());
+                }
+                return stat;
             } catch (Exception e) {
                 lastException = e;
                 if (!isObjectTemporarilyInvisible(e) || attempt >= UPLOAD_CONFIRM_MAX_ATTEMPTS) {
+                    log.error("Uploaded object statObject failed, traceId: {}, bucket: {}, objectName: {}, attempt: {}, retryable: {}, message: {}",
+                            uploadTraceId, bucket, objectName, attempt, isObjectTemporarilyInvisible(e), e.getMessage(), e);
                     throw e;
                 }
-                log.warn("Uploaded object not visible yet, retrying statObject: {}/{} attempt {}/{}",
-                        bucket, objectName, attempt, UPLOAD_CONFIRM_MAX_ATTEMPTS);
+                log.warn("Uploaded object not visible yet, retrying statObject, traceId: {}, bucket: {}, objectName: {}, attempt: {}/{}, message: {}",
+                        uploadTraceId, bucket, objectName, attempt, UPLOAD_CONFIRM_MAX_ATTEMPTS, e.getMessage());
                 sleepBeforeDirectUploadConfirmRetry();
             }
         }
         throw lastException;
+    }
+
+    private String normalizeText(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private void sleepBeforeDirectUploadConfirmRetry() {

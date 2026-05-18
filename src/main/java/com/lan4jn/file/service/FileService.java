@@ -106,6 +106,14 @@ public class FileService {
         return fileCommandService.uploadFile(file, folder, bucket, defaultBucket, publicUrl);
     }
 
+    public UploadResponse uploadFile(MultipartFile file,
+                                     String folder,
+                                     String bucket,
+                                     String targetFileName,
+                                     String uploadTraceId) {
+        return fileCommandService.uploadFile(file, folder, bucket, defaultBucket, publicUrl, targetFileName, uploadTraceId);
+    }
+
     public FileDomainSupport.PreparedUpload prepareDirectUpload(String fileName, Long size, String folder, String bucket) {
         return fileCommandService.prepareDirectUpload(fileName, size, folder, bucket, defaultBucket);
     }
@@ -116,6 +124,15 @@ public class FileService {
                                                String contentType,
                                                Long expectedSize) {
         return fileCommandService.completeDirectUpload(bucket, objectName, fileName, contentType, expectedSize, publicUrl);
+    }
+
+    public UploadResponse completeDirectUpload(String bucket,
+                                               String objectName,
+                                               String fileName,
+                                               String contentType,
+                                               Long expectedSize,
+                                               String uploadTraceId) {
+        return fileCommandService.completeDirectUpload(bucket, objectName, fileName, contentType, expectedSize, publicUrl, uploadTraceId);
     }
 
     public List<FileInfo> listFiles(String folder, String bucket, String sortBy, String order) {
