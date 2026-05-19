@@ -44,6 +44,10 @@
             .map(function (item) {
                 var banner = buildShareReceivedBanner(item);
                 return {
+                    id: item.id,
+                    messageId: item.id,
+                    shareCode: item.shareCode || '',
+                    relatedShareCode: item.relatedShareCode || '',
                     title: banner.title,
                     content: banner.content,
                     createTime: item.createTime || item.createTimeText || ''

@@ -1983,6 +1983,20 @@ body {
     margin-top: 10px;
 }
 
+.workbench-reminder {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.workbench-reminder:hover strong,
+.workbench-reminder:focus strong {
+    color: #2563eb;
+}
+
 .workbench-reminder strong {
     display: block;
     color: #0f172a;

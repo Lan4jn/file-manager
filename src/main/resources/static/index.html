@@ -286,14 +286,16 @@
                                 </div>
                                 <div v-if="workbenchLoading" class="workbench-empty">加载中...</div>
                                 <div v-else-if="!workbenchOverview.shareReminders.length" class="workbench-empty">最近没有新的分享提醒</div>
-                                <div
+                                <button
                                     v-for="(item, index) in workbenchOverview.shareReminders"
                                     :key="'reminder-' + index"
+                                    type="button"
                                     class="workbench-reminder"
+                                    @click="openWorkbenchShareReminder(item)"
                                 >
                                     <strong>{{ item.title }}</strong>
                                     <span>{{ item.content }}</span>
-                                </div>
+                                </button>
                             </section>
                         </div>
                     </div>

@@ -2104,6 +2104,9 @@ const filePageSize = ref(25);
                     await loadWorkbenchOverview();
                     connectMessageSocket();
                     currentMenu.value = workbenchHelpers.resolveInitialMenu(currentMenu.value, workbenchOverview.value, canAccessMenu);
+                    if (workbenchHelpers.shouldPreloadBucketsAfterLogin(currentMenu.value, Array.from(apiPermissionSet.value), isSuperAdmin.value)) {
+                        await loadBuckets();
+                    }
                     handleMenuSelect(currentMenu.value);
                 } else {
                     ElementPlus.ElMessage.error(res.message || '登录失败');
@@ -2276,6 +2279,23 @@ const filePageSize = ref(25);
             await loadFiles();
         };
 
+        const openWorkbenchShareReminder = async (item) => {
+            const action = workbenchHelpers.resolveShareReminderAction(item);
+            if (action.type === 'share') {
+                window.open(buildShareUrl({ shareCode: action.shareCode }, false), '_blank');
+                return;
+            }
+            if (action.type === 'message') {
+                const message = inboxList.value.find(entry => entry && entry.id === action.messageId);
+                if (message) {
+                    await openInboxShare(message);
+                    return;
+                }
+            }
+            messageCenterTab.value = 'messages';
+            messageCenterVisible.value = true;
+        };
+
         const openRenameDialog = (file) => {
             if (!guardFileOperation(file, '重命名')) {
                 return;
@@ -2398,6 +2418,9 @@ const filePageSize = ref(25);
                     await loadWorkbenchOverview();
                     connectMessageSocket();
                     currentMenu.value = workbenchHelpers.resolveInitialMenu(currentMenu.value, workbenchOverview.value, canAccessMenu);
+                    if (workbenchHelpers.shouldPreloadBucketsAfterLogin(currentMenu.value, Array.from(apiPermissionSet.value), isSuperAdmin.value)) {
+                        await loadBuckets();
+                    }
                     handleMenuSelect(currentMenu.value);
                 } else {
                     logout();
@@ -4968,6 +4991,7 @@ const filePageSize = ref(25);
             openUploadDialog,
             navigateToFolder,
             openWorkbenchDirectory,
+            openWorkbenchShareReminder,
             removeFavoriteDirectory,
             toggleCurrentDirectoryFavorite,
             updateWorkbenchPreference,

@@ -34,3 +34,28 @@ test('should detect whether workbench has content', () => {
     assert.equal(helpers.hasWorkbenchContent({ recentDirectories: [] }), false);
     assert.equal(helpers.hasWorkbenchContent({ favoriteDirectories: [{ directoryPath: 'docs/' }] }), true);
 });
+
+test('should preload buckets when landing on workbench with file browse permission', () => {
+    assert.equal(helpers.shouldPreloadBucketsAfterLogin('workbench', ['API_FILE_BROWSE']), true);
+    assert.equal(helpers.shouldPreloadBucketsAfterLogin('workbench', []), false);
+    assert.equal(helpers.shouldPreloadBucketsAfterLogin('files', ['API_FILE_BROWSE']), false);
+});
+
+test('should resolve share reminder click action', () => {
+    assert.deepEqual(
+        helpers.resolveShareReminderAction({ shareCode: 'ABC123' }),
+        { type: 'share', shareCode: 'ABC123' }
+    );
+    assert.deepEqual(
+        helpers.resolveShareReminderAction({ relatedShareCode: 'REL123', id: 9 }),
+        { type: 'share', shareCode: 'REL123' }
+    );
+    assert.deepEqual(
+        helpers.resolveShareReminderAction({ id: 9 }),
+        { type: 'message', messageId: 9 }
+    );
+    assert.deepEqual(
+        helpers.resolveShareReminderAction({}),
+        { type: 'message-center' }
+    );
+});
