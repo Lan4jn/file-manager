@@ -70,9 +70,14 @@ final class FileCommandService {
                     uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), System.currentTimeMillis() - putStartedAt);
 
             StatObjectResponse stat = statUploadedObjectWithRetry(
-                    preparedUpload.getBucket(), preparedUpload.getObjectName(), uploadTraceId);
-            log.info("Application upload confirmed, traceId: {}, bucket: {}, objectName: {}, statSize: {}, statContentType: {}, totalElapsedMs: {}",
-                    uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), stat.size(), stat.contentType(), System.currentTimeMillis() - startedAt);
+                    preparedUpload.getBucket(), preparedUpload.getObjectName(), uploadTraceId, false);
+            if (stat != null) {
+                log.info("Application upload confirmed, traceId: {}, bucket: {}, objectName: {}, statSize: {}, statContentType: {}, totalElapsedMs: {}",
+                        uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), stat.size(), stat.contentType(), System.currentTimeMillis() - startedAt);
+            } else {
+                log.warn("Application upload returned success without statObject confirmation, traceId: {}, bucket: {}, objectName: {}, totalElapsedMs: {}",
+                        uploadTraceId, preparedUpload.getBucket(), preparedUpload.getObjectName(), System.currentTimeMillis() - startedAt);
+            }
             return support.buildUploadResponse(
                     preparedUpload.getObjectName(),
                     preparedUpload.getFileName(),
@@ -120,7 +125,7 @@ final class FileCommandService {
         try {
             log.info("Direct upload confirmation started, traceId: {}, bucket: {}, objectName: {}, fileName: {}, expectedSize: {}, contentType: {}",
                     uploadTraceId, bucket, objectName, fileName, expectedSize, contentType);
-            StatObjectResponse stat = statUploadedObjectWithRetry(bucket, objectName, uploadTraceId);
+            StatObjectResponse stat = statUploadedObjectWithRetry(bucket, objectName, uploadTraceId, true);
             if (expectedSize != null && expectedSize >= 0 && stat.size() != expectedSize) {
                 log.error("Direct upload size mismatch, traceId: {}, bucket: {}, objectName: {}, expectedSize: {}, actualSize: {}",
                         uploadTraceId, bucket, objectName, expectedSize, stat.size());
@@ -152,7 +157,10 @@ final class FileCommandService {
         }
     }
 
-    private StatObjectResponse statUploadedObjectWithRetry(String bucket, String objectName, String uploadTraceId) throws Exception {
+    private StatObjectResponse statUploadedObjectWithRetry(String bucket,
+                                                           String objectName,
+                                                           String uploadTraceId,
+                                                           boolean failWhenUnavailable) throws Exception {
         Exception lastException = null;
         for (int attempt = 1; attempt <= UPLOAD_CONFIRM_MAX_ATTEMPTS; attempt++) {
             try {
@@ -167,9 +175,14 @@ final class FileCommandService {
             } catch (Exception e) {
                 lastException = e;
                 if (!isObjectTemporarilyInvisible(e) || attempt >= UPLOAD_CONFIRM_MAX_ATTEMPTS) {
-                    log.error("Uploaded object statObject failed, traceId: {}, bucket: {}, objectName: {}, attempt: {}, retryable: {}, message: {}",
+                    if (failWhenUnavailable) {
+                        log.error("Uploaded object statObject failed, traceId: {}, bucket: {}, objectName: {}, attempt: {}, retryable: {}, message: {}",
+                                uploadTraceId, bucket, objectName, attempt, isObjectTemporarilyInvisible(e), e.getMessage(), e);
+                        throw e;
+                    }
+                    log.warn("Uploaded object statObject confirmation skipped after failure, traceId: {}, bucket: {}, objectName: {}, attempt: {}, retryable: {}, message: {}",
                             uploadTraceId, bucket, objectName, attempt, isObjectTemporarilyInvisible(e), e.getMessage(), e);
-                    throw e;
+                    return null;
                 }
                 log.warn("Uploaded object not visible yet, retrying statObject, traceId: {}, bucket: {}, objectName: {}, attempt: {}/{}, message: {}",
                         uploadTraceId, bucket, objectName, attempt, UPLOAD_CONFIRM_MAX_ATTEMPTS, e.getMessage());

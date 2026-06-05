@@ -34,6 +34,25 @@
         };
     }
 
+    function buildShareContentText(message) {
+        var items = Array.isArray(message && message.shareItems) ? message.shareItems : [];
+        if (!items.length) {
+            var fileName = normalizeText(message && message.fileName);
+            if (fileName) {
+                return (message && message.isFolder ? '目录 / ' : '文件 / ') + fileName;
+            }
+            return '';
+        }
+        var visibleItems = items.slice(0, 2).map(function (item) {
+            var fileName = normalizeText(item && item.fileName) || normalizeText(item && item.objectName) || '项目';
+            return (item && item.isFolder ? '目录 / ' : '文件 / ') + fileName;
+        });
+        if (items.length > 2) {
+            return visibleItems.join('、') + ' 等 ' + items.length + ' 项';
+        }
+        return visibleItems.join('、');
+    }
+
     function deriveShareRemindersFromInbox(messages, limit) {
         var max = Number(limit || 5);
         return (Array.isArray(messages) ? messages : [])
@@ -50,6 +69,8 @@
                     relatedShareCode: item.relatedShareCode || '',
                     title: banner.title,
                     content: banner.content,
+                    unread: !item.read,
+                    shareContentText: buildShareContentText(item),
                     createTime: item.createTime || item.createTimeText || ''
                 };
             });
@@ -59,6 +80,7 @@
         isShareMessage: isShareMessage,
         buildShareSentBanner: buildShareSentBanner,
         buildShareReceivedBanner: buildShareReceivedBanner,
+        buildShareContentText: buildShareContentText,
         deriveShareRemindersFromInbox: deriveShareRemindersFromInbox
     };
 

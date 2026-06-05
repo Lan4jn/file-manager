@@ -48,7 +48,7 @@ test('should resolve share reminder click action', () => {
     );
     assert.deepEqual(
         helpers.resolveShareReminderAction({ relatedShareCode: 'REL123', id: 9 }),
-        { type: 'share', shareCode: 'REL123' }
+        { type: 'message', messageId: 9, shareCode: 'REL123' }
     );
     assert.deepEqual(
         helpers.resolveShareReminderAction({ id: 9 }),

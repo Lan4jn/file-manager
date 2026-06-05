@@ -40,14 +40,21 @@
 
     function resolveShareReminderAction(reminder) {
         var shareCode = normalizeText(reminder && (reminder.shareCode || reminder.relatedShareCode));
+        var messageId = null;
+        if (reminder && reminder.messageId !== null && reminder.messageId !== undefined) {
+            messageId = reminder.messageId;
+        } else if (reminder && reminder.id !== null && reminder.id !== undefined) {
+            messageId = reminder.id;
+        }
+        if (messageId !== null && messageId !== undefined) {
+            var messageAction = { type: 'message', messageId: messageId };
+            if (shareCode) {
+                messageAction.shareCode = shareCode;
+            }
+            return messageAction;
+        }
         if (shareCode) {
             return { type: 'share', shareCode: shareCode };
-        }
-        if (reminder && reminder.id !== null && reminder.id !== undefined) {
-            return { type: 'message', messageId: reminder.id };
-        }
-        if (reminder && reminder.messageId !== null && reminder.messageId !== undefined) {
-            return { type: 'message', messageId: reminder.messageId };
         }
         return { type: 'message-center' };
     }

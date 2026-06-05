@@ -60,7 +60,6 @@ app:
 logging:
   level:
     com.lan4jn.file: info
-  config: ./config/log4j2.xml
 
 ui:
   # full = 完整版界面，lite = 轻量版界面

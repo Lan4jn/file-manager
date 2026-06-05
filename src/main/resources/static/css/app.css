@@ -1895,9 +1895,19 @@ body {
     gap: 18px;
 }
 
+.page-header--workbench {
+    align-items: center;
+}
+
+.page-header--workbench p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
 .workbench-grid {
     display: grid;
-    grid-template-columns: 1.15fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
 }
 
@@ -1907,10 +1917,6 @@ body {
     border: 1px solid rgba(226, 232, 240, 0.95);
     background: rgba(255, 255, 255, 0.94);
     box-shadow: 0 14px 32px rgba(148, 163, 184, 0.12);
-}
-
-.workbench-panel--hero {
-    background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(255, 255, 255, 0.96));
 }
 
 .workbench-panel__header {
@@ -1985,11 +1991,16 @@ body {
 
 .workbench-reminder {
     width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
+    padding: 12px 14px;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 14px;
+    background: #f8fafc;
     text-align: left;
     cursor: pointer;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
 }
 
 .workbench-reminder:hover strong,
@@ -2009,6 +2020,22 @@ body {
     color: #64748b;
     font-size: 12px;
     line-height: 1.6;
+}
+
+.workbench-reminder__main {
+    min-width: 0;
+}
+
+.workbench-reminder__content {
+    max-width: 160px;
+    margin-top: 0 !important;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #475569 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .upload-rename-toolbar {

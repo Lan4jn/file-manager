@@ -215,25 +215,20 @@
                     </div>
 
                     <div v-if="currentMenu === 'workbench' && currentMenuAccessible" class="page-content page-content--workbench">
-                        <div class="page-header">
-                            <h3>工作台</h3>
+                        <div class="page-header page-header--workbench">
+                            <div>
+                                <h3>{{ (userInfo.nickname || userInfo.username || '用户') + '，欢迎回来' }}</h3>
+                                <p>从这里继续最近目录操作，或快速进入收藏目录。</p>
+                            </div>
+                            <el-checkbox
+                                :model-value="workbenchOverview.defaultWorkbench"
+                                :disabled="workbenchPreferenceSaving"
+                                @change="updateWorkbenchPreference"
+                            >
+                                下次登录默认显示工作台
+                            </el-checkbox>
                         </div>
                         <div class="workbench-grid">
-                            <section class="workbench-panel workbench-panel--hero">
-                                <div class="workbench-panel__header">
-                                    <div>
-                                        <h4>{{ (userInfo.nickname || userInfo.username || '用户') + '，欢迎回来' }}</h4>
-                                        <p>从这里继续最近目录操作，或快速进入收藏目录。</p>
-                                    </div>
-                                    <el-checkbox
-                                        :model-value="workbenchOverview.defaultWorkbench"
-                                        :disabled="workbenchPreferenceSaving"
-                                        @change="updateWorkbenchPreference"
-                                    >
-                                        下次登录默认显示工作台
-                                    </el-checkbox>
-                                </div>
-                            </section>
                             <section class="workbench-panel">
                                 <div class="workbench-panel__header">
                                     <div>
@@ -283,6 +278,11 @@
                                         <h4>提醒摘要</h4>
                                         <p>最近收到的分享提醒</p>
                                     </div>
+                                    <el-badge
+                                        v-if="inboxUnreadCount > 0"
+                                        :value="inboxUnreadCount"
+                                        type="danger"
+                                    />
                                 </div>
                                 <div v-if="workbenchLoading" class="workbench-empty">加载中...</div>
                                 <div v-else-if="!workbenchOverview.shareReminders.length" class="workbench-empty">最近没有新的分享提醒</div>
@@ -293,8 +293,11 @@
                                     class="workbench-reminder"
                                     @click="openWorkbenchShareReminder(item)"
                                 >
-                                    <strong>{{ item.title }}</strong>
-                                    <span>{{ item.content }}</span>
+                                    <div class="workbench-reminder__main">
+                                        <strong>{{ item.title }}</strong>
+                                        <span>{{ item.content }}</span>
+                                    </div>
+                                    <span class="workbench-reminder__content">{{ item.shareContentText || '分享内容待加载' }}</span>
                                 </button>
                             </section>
                         </div>
@@ -723,6 +726,36 @@
                                 <el-table :data="inboxList" v-loading="inboxLoading">
                                     <el-table-column prop="title" label="标题"></el-table-column>
                                     <el-table-column prop="senderUsername" label="分享人" width="140"></el-table-column>
+                                    <el-table-column label="分享内容" min-width="260">
+                                        <template #default="{ row }">
+                                            <span v-if="!row.isShareMessage" style="color: #909399;">-</span>
+                                            <div v-else-if="row.shareItemsErrorMessage" style="color: #f56c6c;" :title="row.shareItemsErrorMessage">
+                                                {{ row.shareItemsErrorMessage }}
+                                            </div>
+                                            <div v-else style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                                <el-tooltip
+                                                    v-for="item in row.visibleShareItems"
+                                                    :key="item.objectName"
+                                                    :content="item.tooltip"
+                                                    placement="top"
+                                                    effect="light"
+                                                >
+                                                    <el-tag :type="item.isFolder ? 'warning' : 'info'" effect="plain" size="large">
+                                                        {{ item.isFolder ? '目录' : '文件' }} / {{ item.fileName }}
+                                                    </el-tag>
+                                                </el-tooltip>
+                                                <el-tooltip
+                                                    v-if="row.hiddenShareItemCount > 0"
+                                                    :content="row.hiddenShareItems.map(item => item.tooltip).join('\n')"
+                                                    placement="top"
+                                                    effect="light"
+                                                >
+                                                    <el-tag type="warning" effect="plain" size="large">+{{ row.hiddenShareItemCount }}</el-tag>
+                                                </el-tooltip>
+                                                <el-tag v-if="!row.visibleShareItems || row.visibleShareItems.length === 0" type="info" effect="plain">暂无内容</el-tag>
+                                            </div>
+                                        </template>
+                                    </el-table-column>
                                     <el-table-column prop="createTimeText" label="接收时间" width="180"></el-table-column>
                                     <el-table-column prop="read" label="状态" width="100">
                                         <template #default="{ row }">
@@ -732,7 +765,7 @@
                                     <el-table-column prop="readTimeText" label="阅读时间" width="180"></el-table-column>
                                     <el-table-column label="操作" width="220">
                                         <template #default="{ row }">
-                                            <el-button size="small" type="primary" @click="openInboxShare(row)">打开分享</el-button>
+                                            <el-button v-if="row.isShareMessage" size="small" type="primary" @click="openInboxShare(row)">打开分享</el-button>
                                             <el-button v-if="!row.read" size="small" @click="markInboxRead(row)">标记已读</el-button>
                                             <el-button size="small" type="danger" @click="deleteInboxMessage(row)">删除</el-button>
                                         </template>

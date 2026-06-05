@@ -81,7 +81,7 @@ public final class FileDomainSupport {
         response.setSize(size);
         response.setContentType(contentType);
         response.setUrl(buildPublicObjectUrl(publicUrl, bucket, objectName));
-        response.setEtag(stat.etag());
+        response.setEtag(stat == null ? null : stat.etag());
         return response;
     }
 

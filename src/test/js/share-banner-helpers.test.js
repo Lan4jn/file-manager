@@ -48,3 +48,23 @@ test('should derive only share reminders from inbox', () => {
     assert.equal(reminders[0].title, '分享1');
     assert.equal(reminders[1].title, '分享2');
 });
+
+test('should derive unread state and share content summary from inbox', () => {
+    const reminders = helpers.deriveShareRemindersFromInbox([
+        {
+            id: 8,
+            messageType: 'SHARE',
+            title: 'alice 分享给你',
+            body: '请查收',
+            read: false,
+            shareItems: [
+                { fileName: '报告.pdf', isFolder: false },
+                { fileName: '资料', isFolder: true },
+                { fileName: '预算.xlsx', isFolder: false }
+            ]
+        }
+    ], 5);
+
+    assert.equal(reminders[0].unread, true);
+    assert.equal(reminders[0].shareContentText, '文件 / 报告.pdf、目录 / 资料 等 3 项');
+});

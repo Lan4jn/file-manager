@@ -2287,10 +2287,8 @@ const filePageSize = ref(25);
             }
             if (action.type === 'message') {
                 const message = inboxList.value.find(entry => entry && entry.id === action.messageId);
-                if (message) {
-                    await openInboxShare(message);
-                    return;
-                }
+                await openInboxShare(message || { id: action.messageId });
+                return;
             }
             messageCenterTab.value = 'messages';
             messageCenterVisible.value = true;
@@ -3887,11 +3885,22 @@ const filePageSize = ref(25);
             if (!message) {
                 return message;
             }
+            const shareMessage = shareBannerHelpers.isShareMessage(message);
+            const contentItems = shareMessage
+                ? shareManagementHelpers.normalizeShareContentItems(message, message.shareItems || [])
+                : [];
+            const visibleContent = shareManagementHelpers.buildVisibleShareContent(contentItems, 3);
             return {
                 ...message,
+                isShareMessage: shareMessage,
                 createTimeText: formatDateTime(message.createTime),
                 readTimeText: formatDateTime(message.readTime),
-                subtitle: messageCenterHelpers.buildMessageSubtitle(message)
+                subtitle: messageCenterHelpers.buildMessageSubtitle(message),
+                shareItems: contentItems,
+                visibleShareItems: visibleContent.visibleItems,
+                hiddenShareItemCount: visibleContent.hiddenCount,
+                hiddenShareItems: visibleContent.hiddenItems,
+                shareItemsErrorMessage: shareMessage && message.shareItemsError ? '加载失败：' + message.shareItemsError : ''
             };
         };
 

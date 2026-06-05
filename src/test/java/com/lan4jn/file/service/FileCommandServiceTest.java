@@ -84,6 +84,38 @@ class FileCommandServiceTest {
     }
 
     @Test
+    void shouldReturnApplicationUploadResponseWhenConfirmationNeverSeesObject() throws Exception {
+        MultipartFile multipartFile = mock(MultipartFile.class);
+        com.lan4jn.file.dto.UploadResponse uploadResponse = new com.lan4jn.file.dto.UploadResponse();
+        uploadResponse.setObjectName("docs/large.iso");
+        uploadResponse.setFileName("large.iso");
+        uploadResponse.setSize(512L);
+        uploadResponse.setContentType("application/octet-stream");
+        when(multipartFile.getOriginalFilename()).thenReturn("large.iso");
+        when(multipartFile.getSize()).thenReturn(512L);
+        when(multipartFile.getContentType()).thenReturn("application/octet-stream");
+        when(multipartFile.getInputStream()).thenReturn(new java.io.ByteArrayInputStream(new byte[0]));
+        when(support.prepareUpload("large.iso", 512L, "docs", "", "bucket-a"))
+                .thenReturn(new FileDomainSupport.PreparedUpload("bucket-a", "docs/large.iso", "large.iso", 512L));
+        when(minioClient.statObject(any())).thenThrow(new RuntimeException("Object does not exist"));
+        when(support.buildUploadResponse(
+                "docs/large.iso",
+                "large.iso",
+                512L,
+                "application/octet-stream",
+                "bucket-a",
+                "http://public",
+                null
+        )).thenReturn(uploadResponse);
+
+        com.lan4jn.file.dto.UploadResponse result = fileCommandService.uploadFile(
+                multipartFile, "docs", "", "bucket-a", "http://public");
+
+        assertEquals("docs/large.iso", result.getObjectName());
+        verify(minioClient, org.mockito.Mockito.times(10)).statObject(any());
+    }
+
+    @Test
     void shouldRetryCompleteDirectUploadWhenObjectIsTemporarilyInvisible() throws Exception {
         StatObjectResponse stat = mock(StatObjectResponse.class);
         when(stat.size()).thenReturn(128L);

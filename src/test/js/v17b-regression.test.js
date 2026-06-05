@@ -19,12 +19,12 @@ test('should keep only the new message center implementation in index.html', () 
     assert.equal(newForwardDialogMatches.length, 1);
 });
 
-test('should set project version to 1.7-dev and add matching version note', () => {
-    assert.match(pomXml, /<version>1\.7-dev<\/version>/);
+test('should set project version to 1.8.3 build and add matching version note', () => {
+    assert.match(pomXml, /<version>1\.8\.3-build135<\/version>/);
 
-    const versionNotePath = path.join(projectRoot, 'src/main/resources/version-notes/v1.7-dev.md');
+    const versionNotePath = path.join(projectRoot, 'src/main/resources/version-notes/v1.8.3.md');
     assert.equal(fs.existsSync(versionNotePath), true);
 
     const versionNote = fs.readFileSync(versionNotePath, 'utf8');
-    assert.match(versionNote, /# v1\.7-dev 版本更新内容/);
+    assert.match(versionNote, /# v1\.8\.3 版本更新内容/);
 });
