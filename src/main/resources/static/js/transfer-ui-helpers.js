@@ -129,7 +129,7 @@
 
         if (resolvedSession.fallbackUrl) {
             try {
-                return fetchBlobDownload(resolvedSession.downloadUrl, resolvedSession.fileName);
+                return await fetchBlobDownload(resolvedSession.downloadUrl, resolvedSession.fileName);
             } catch (error) {
                 if (!resolvedSession.fallbackUrl) {
                     throw error;

@@ -320,7 +320,7 @@ public class TransferProxyService {
                                                  String objectName,
                                                  FileInfo fileInfo) {
         if (shouldUseLegacyHybridDownloadMode()) {
-            applyLegacyHybridDownloadMode(response, bucket, objectName, fileInfo, buildApplicationDownloadUrl(bucket, objectName));
+            applyLegacyHybridDownloadMode(response, fileInfo, response.getFallbackUrl());
             return;
         }
         for (String candidate : resolveDownloadPriorities()) {
@@ -340,7 +340,7 @@ public class TransferProxyService {
             }
             if ("APPLICATION".equals(candidate)) {
                 response.setMode(TransportMode.APPLICATION);
-                response.setDownloadUrl(buildApplicationDownloadUrl(bucket, objectName));
+                response.setDownloadUrl(response.getFallbackUrl());
                 return;
             }
         }
@@ -353,7 +353,7 @@ public class TransferProxyService {
                                                       FileInfo fileInfo,
                                                       String shareDownloadUrl) {
         if (shouldUseLegacyHybridDownloadMode()) {
-            applyLegacyHybridDownloadMode(response, bucket, objectName, fileInfo, shareDownloadUrl);
+            applyLegacyHybridDownloadMode(response, fileInfo, shareDownloadUrl);
             return;
         }
         for (String candidate : resolveDownloadPriorities()) {
@@ -414,8 +414,6 @@ public class TransferProxyService {
     }
 
     private void applyLegacyHybridDownloadMode(TransferDownloadSessionResponse response,
-                                               String bucket,
-                                               String objectName,
                                                FileInfo fileInfo,
                                                String applicationDownloadUrl) {
         long fileSize = fileInfo.getSize() == null ? 0L : fileInfo.getSize();
@@ -429,12 +427,6 @@ public class TransferProxyService {
         }
         response.setMode(TransportMode.APPLICATION);
         response.setDownloadUrl(applicationDownloadUrl);
-    }
-
-    private String buildApplicationDownloadUrl(String bucket, String objectName) {
-        String encodedObject = URLEncoder.encode(objectName, StandardCharsets.UTF_8);
-        String encodedBucket = URLEncoder.encode(bucket, StandardCharsets.UTF_8);
-        return buildAppUrl("/api/file/download?objectName=" + encodedObject + "&bucket=" + encodedBucket);
     }
 
     private String buildShareFileDownloadUrl(String shareCode, String password) {

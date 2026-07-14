@@ -175,7 +175,7 @@ class TransferControllerTest {
     }
 
     @Test
-    void shouldReturnApplicationDownloadUrlWhenModeIsApplication() throws Exception {
+    void shouldReturnProxyStreamUrlWhenModeIsApplication() throws Exception {
         when(configService.getDownloadTransportMode()).thenReturn("APPLICATION");
         when(fileService.getFileInfo("docs/readme.txt", "bucket-a"))
                 .thenReturn(fileInfo("docs/readme.txt", "readme.txt", 12L));
@@ -187,12 +187,12 @@ class TransferControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mode").value("APPLICATION"))
-                .andExpect(jsonPath("$.data.downloadUrl", containsString("/api/file/download")))
-                .andExpect(jsonPath("$.data.downloadUrl", containsString("objectName=docs%2Freadme.txt")));
+                .andExpect(jsonPath("$.data.downloadUrl", containsString("/api/transfer/download/stream/")))
+                .andExpect(jsonPath("$.data.fallbackUrl", containsString("/api/transfer/download/stream/")));
     }
 
     @Test
-    void shouldReturnApplicationDownloadUrlWhenHybridAndSmallFile() throws Exception {
+    void shouldReturnProxyStreamUrlWhenHybridAndSmallFile() throws Exception {
         when(configService.getDownloadTransportMode()).thenReturn("HYBRID");
         when(configService.getDownloadProxyThresholdBytes()).thenReturn(1024L);
         when(fileService.getFileInfo("docs/readme.txt", "bucket-a"))
@@ -205,7 +205,7 @@ class TransferControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mode").value("APPLICATION"))
-                .andExpect(jsonPath("$.data.downloadUrl", containsString("/api/file/download")));
+                .andExpect(jsonPath("$.data.downloadUrl", containsString("/api/transfer/download/stream/")));
     }
 
     @Test

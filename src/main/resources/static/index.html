@@ -109,6 +109,9 @@
                 <div class="header-right">
                     <button class="mode-switch-button" type="button" @click="openLiteMode">切换到轻量版</button>
                     <button class="ghost-action" @click="showVersionDialog = true">{{ displayVersionLabel }}</button>
+                    <button v-if="canOpenDiagnostics" class="ghost-action" type="button" @click="showDiagnosticsDialog = true">
+                        前端诊断
+                    </button>
                     <el-button class="help-text-button" @click="showHelpDialog = true">系统帮助</el-button>
                     <el-dropdown @command="handleCommand">
                         <span class="user-info">
@@ -1939,6 +1942,41 @@
             </div>
             <template #footer>
                 <el-button @click="showVersionDialog = false">关闭</el-button>
+            </template>
+        </el-dialog>
+
+        <el-dialog v-model="showDiagnosticsDialog" width="920px" class="diagnostics-dialog">
+            <template #header>
+                <div class="dialog-title-stack">
+                    <span class="dialog-kicker">Client Diagnostics</span>
+                    <strong>前端诊断</strong>
+                </div>
+            </template>
+            <div class="diagnostics-panel">
+                <div class="diagnostics-panel__toolbar">
+                    <div>
+                        <strong>最近 {{ clientDiagnosticsLogs.length }} 条事件</strong>
+                        <p>记录 HTTP 失败、下载会话、直连回退等浏览器侧事件，刷新页面后清空。</p>
+                    </div>
+                    <div class="diagnostics-panel__actions">
+                        <el-button size="small" @click="copyClientDiagnostics">复制日志</el-button>
+                        <el-button size="small" type="danger" plain @click="clearClientDiagnostics">清空</el-button>
+                    </div>
+                </div>
+                <div v-if="!clientDiagnosticsLogs.length" class="diagnostics-panel__empty">暂无前端诊断日志</div>
+                <div v-else class="diagnostics-log-list">
+                    <article v-for="log in clientDiagnosticsLogs" :key="log.id" class="diagnostics-log-item" :class="'diagnostics-log-item--' + log.level">
+                        <header>
+                            <span>{{ log.level }}</span>
+                            <strong>{{ log.event }}</strong>
+                            <small>{{ log.time }}</small>
+                        </header>
+                        <pre>{{ log.detail }}</pre>
+                    </article>
+                </div>
+            </div>
+            <template #footer>
+                <el-button @click="showDiagnosticsDialog = false">关闭</el-button>
             </template>
         </el-dialog>
 

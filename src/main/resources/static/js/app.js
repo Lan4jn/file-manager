@@ -362,7 +362,9 @@ const filePageSize = ref(25);
         const showMinioKeyDialog = ref(false);
         const showHelpDialog = ref(false);
         const showVersionDialog = ref(false);
+        const showDiagnosticsDialog = ref(false);
         const showPreviewDialog = ref(false);
+        const clientDiagnosticsLogs = ref([]);
         const downloadTasks = ref([]);
         const downloadCenterVisible = ref(false);
         const downloadCenterMinimized = ref(false);
@@ -599,6 +601,48 @@ const filePageSize = ref(25);
             timeout: 30000
         });
 
+        const stringifyDiagnosticDetail = (detail) => {
+            if (detail === null || detail === undefined) {
+                return '';
+            }
+            if (typeof detail === 'string') {
+                return detail;
+            }
+            try {
+                return JSON.stringify(detail, null, 2);
+            } catch (error) {
+                return String(detail);
+            }
+        };
+
+        const recordClientDiagnostic = (level, event, detail) => {
+            const entry = {
+                id: 'diag-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+                time: new Date().toLocaleString(),
+                level: level || 'info',
+                event: event || 'event',
+                detail: stringifyDiagnosticDetail(detail)
+            };
+            clientDiagnosticsLogs.value = [entry, ...clientDiagnosticsLogs.value].slice(0, 100);
+            return entry;
+        };
+
+        const clearClientDiagnostics = () => {
+            clientDiagnosticsLogs.value = [];
+        };
+
+        const copyClientDiagnostics = async () => {
+            const payload = clientDiagnosticsLogs.value
+                .map(item => '[' + item.time + '] ' + item.level + ' ' + item.event + '\n' + (item.detail || ''))
+                .join('\n\n');
+            try {
+                await navigator.clipboard.writeText(payload || '暂无诊断日志');
+                ElementPlus.ElMessage.success('诊断日志已复制');
+            } catch (error) {
+                ElementPlus.ElMessage.error('复制失败，请在面板中手动选择复制');
+            }
+        };
+
         api.interceptors.request.use(config => {
             if (token.value) {
                 config.headers.Authorization = 'Bearer ' + token.value;
@@ -619,6 +663,13 @@ const filePageSize = ref(25);
                 return response.data;
             },
             error => {
+                recordClientDiagnostic('error', 'http-error', {
+                    url: error.config && error.config.url,
+                    method: error.config && error.config.method,
+                    status: error.response && error.response.status,
+                    message: error.response && error.response.data ? error.response.data.message : error.message,
+                    data: error.response && error.response.data
+                });
                 if (error.response && error.response.status === 401) {
                     logout();
                 }
@@ -668,6 +719,7 @@ const filePageSize = ref(25);
         const shouldShowRoleBucketPermissionEditor = computed(() => {
             return permissionUiHelpers.shouldShowRoleBucketPermissions(roleForm.value.apiPermissions || []);
         });
+        const canOpenDiagnostics = computed(() => hasApiPermission('SYSTEM_CONFIG_ACCESS'));
 
         const currentViewTitle = computed(() => {
             const titles = {
@@ -1483,6 +1535,7 @@ const filePageSize = ref(25);
                 abortController: null
             });
             const directUrl = session?.downloadUrl;
+            const fallbackUrl = session?.fallbackUrl;
             const nativeUrl = session?.fallbackUrl || session?.downloadUrl;
             const progressHandler = (progress) => {
                 updateDownloadTask(currentTaskId, {
@@ -1492,6 +1545,35 @@ const filePageSize = ref(25);
                     totalBytes: progress.totalBytes,
                     speedBytesPerSecond: progress.speedBytesPerSecond
                 });
+            };
+            const fallbackChunkedDownloadToNative = (error) => {
+                if (!fallbackUrl || fallbackUrl === directUrl || !canUseNativeDownload(fallbackUrl)) {
+                    return false;
+                }
+                recordClientDiagnostic('warn', 'download-fallback', {
+                    fileName: file.fileName,
+                    directUrl,
+                    fallbackUrl,
+                    reason: error && error.message ? error.message : String(error || '')
+                });
+                updateDownloadTask(currentTaskId, {
+                    step: '直连失败，已切换浏览器下载',
+                    progress: 100,
+                    downloadedBytes: file.size || 0,
+                    totalBytes: file.size || 0,
+                    speedBytesPerSecond: 0,
+                    error: ''
+                });
+                openNativeDownload(fallbackUrl);
+                markDelegatedDownloadTask(currentTaskId, {
+                    step: '浏览器下载中',
+                    downloadedBytes: file.size || 0
+                });
+                if (window.console && typeof window.console.warn === 'function') {
+                    window.console.warn('[download-fallback]', error && error.message ? error.message : error);
+                }
+                ElementPlus.ElMessage.success('直连失败，已切换浏览器下载');
+                return true;
             };
             updateDownloadTask(currentTaskId, {
                 controller: null,
@@ -1559,6 +1641,9 @@ const filePageSize = ref(25);
                 });
                 ElementPlus.ElMessage.success('下载完成');
             } catch (error) {
+                if (fallbackChunkedDownloadToNative(error)) {
+                    return;
+                }
                 failDownloadTask(currentTaskId, error.message || '下载失败');
                 ElementPlus.ElMessage.error('下载失败: ' + (error.message || ''));
             }
@@ -3170,6 +3255,14 @@ const filePageSize = ref(25);
                       objectName: file.objectName
                   });
                   const session = sessionRes.data || sessionRes;
+                  recordClientDiagnostic('info', 'download-session', {
+                      fileName: file.fileName,
+                      bucket: currentBucket.value,
+                      objectName: file.objectName,
+                      mode: session.mode,
+                      downloadUrl: session.downloadUrl,
+                      fallbackUrl: session.fallbackUrl
+                  });
                   if (shouldUseTaskCenterForFile(file)) {
                       await runChunkedFileDownload(file, session);
                       return;
@@ -4806,17 +4899,38 @@ const filePageSize = ref(25);
             startPathEdit();
         };
 
+        const handleWindowError = (event) => {
+            recordClientDiagnostic('error', 'window-error', {
+                message: event.message,
+                source: event.filename,
+                line: event.lineno,
+                column: event.colno
+            });
+        };
+
+        const handleUnhandledRejection = (event) => {
+            const reason = event.reason || {};
+            recordClientDiagnostic('error', 'unhandled-rejection', {
+                message: reason.message || String(reason),
+                stack: reason.stack || ''
+            });
+        };
+
         // Lifecycle
         onMounted(() => {
             loadRuntimeConfig();
             checkAuth();
             document.addEventListener('click', handleDocumentClick);
             document.addEventListener('keydown', handleDocumentKeydown);
+            window.addEventListener('error', handleWindowError);
+            window.addEventListener('unhandledrejection', handleUnhandledRejection);
         });
 
         onUnmounted(() => {
             document.removeEventListener('click', handleDocumentClick);
             document.removeEventListener('keydown', handleDocumentKeydown);
+            window.removeEventListener('error', handleWindowError);
+            window.removeEventListener('unhandledrejection', handleUnhandledRejection);
             stopSyncingRetry();
             disconnectMessageSocket();
             clearBucketStatsPollTimer();
@@ -4865,7 +4979,9 @@ const filePageSize = ref(25);
             showMinioKeyDialog,
             showHelpDialog,
             showVersionDialog,
+            showDiagnosticsDialog,
             showPreviewDialog,
+            clientDiagnosticsLogs,
             downloadTasks,
             downloadCenterVisible,
             downloadCenterMinimized,
@@ -4946,6 +5062,7 @@ const filePageSize = ref(25);
             bucketActionOptions,
             currentMenuAccessible,
             shouldShowRoleBucketPermissionEditor,
+            canOpenDiagnostics,
             currentViewTitle,
             currentViewDescription,
             workbenchOverview,
@@ -5103,6 +5220,8 @@ const filePageSize = ref(25);
             saveFileConfig,
             toggleTransportPriority,
             moveTransportPriority,
+            clearClientDiagnostics,
+            copyClientDiagnostics,
             loadShareConfig,
             saveShareConfig,
             openDownloadCenter,
