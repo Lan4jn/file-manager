@@ -264,8 +264,10 @@ const messageCenterHelpers = window.MessageCenterHelpers || {
 };
 
 const zhCnLocale = {
+    ...window.ElementPlusLocaleZhCn,
     name: 'zh-cn',
     el: {
+        ...window.ElementPlusLocaleZhCn?.el,
         pagination: {
             goto: '前往',
             pagesize: '条/页',
@@ -288,6 +290,21 @@ const app = createApp({
         const token = ref(localStorage.getItem('token') || '');
         const userInfo = ref({});
         const currentMenu = ref('buckets');
+        const navigationOpen = ref(false);
+        const closeNavigation = () => {
+            if (!navigationOpen.value) return;
+            navigationOpen.value = false;
+            nextTick(() => document.querySelector('.workspace-nav-toggle')?.focus());
+        };
+        const handleNavigationResize = () => {
+            if (window.matchMedia('(min-width: 701px)').matches) navigationOpen.value = false;
+        };
+        watch(isLoggedIn, value => { if (!value) navigationOpen.value = false; });
+        const toggleNavigation = () => {
+            if (navigationOpen.value) return closeNavigation();
+            navigationOpen.value = true;
+            nextTick(() => document.querySelector('.workspace-nav-close')?.focus());
+        };
         const loginForm = ref({ username: '', password: '' });
         const loginLoading = ref(false);
         const workbenchOverview = ref(workbenchHelpers.normalizeOverview());
@@ -2250,10 +2267,6 @@ const filePageSize = ref(25);
             }
         };
 
-        const openLiteMode = () => {
-            window.location.href = contextPathHelpers.joinContextPath(appContextPath, '/lite');
-        };
-
         const saveProfile = async () => {
             try {
                 const profilePayload = {
@@ -2604,6 +2617,7 @@ const filePageSize = ref(25);
             if (!ensureMenuAccess(index)) {
                 return;
             }
+            closeNavigation();
             currentMenu.value = index;
             if (index === 'workbench') {
                 loadWorkbenchOverview();
@@ -4891,6 +4905,15 @@ const filePageSize = ref(25);
         };
 
         const handleDocumentKeydown = (e) => {
+            if (navigationOpen.value) {
+                if (e.key === 'Escape') { e.preventDefault(); closeNavigation(); return; }
+                if (e.key === 'Tab') {
+                    const elements = Array.from(document.querySelectorAll('#workspace-navigation button, #workspace-navigation [tabindex]:not([tabindex="-1"])')).filter(node => node.offsetParent !== null);
+                    const first = elements[0], last = elements[elements.length - 1];
+                    if (first && e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                    else if (last && !e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+                }
+            }
             const isPathShortcut = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l';
             if (!isPathShortcut || currentMenu.value !== 'files') {
                 return;
@@ -4917,11 +4940,21 @@ const filePageSize = ref(25);
         };
 
         // Lifecycle
-        onMounted(() => {
+        const isHttps = window.location.protocol === 'https:';
+        const clientCertEnabled = ref(false);
+        const checkCertConfig = async () => {
+            if (isHttps) {
+                clientCertEnabled.value = await clientCertificateHelpers.isEnabled();
+            }
+        };
+        onMounted(async () => {
+            await checkCertConfig();
+
             loadRuntimeConfig();
             checkAuth();
             document.addEventListener('click', handleDocumentClick);
             document.addEventListener('keydown', handleDocumentKeydown);
+            window.addEventListener('resize', handleNavigationResize);
             window.addEventListener('error', handleWindowError);
             window.addEventListener('unhandledrejection', handleUnhandledRejection);
         });
@@ -4929,6 +4962,7 @@ const filePageSize = ref(25);
         onUnmounted(() => {
             document.removeEventListener('click', handleDocumentClick);
             document.removeEventListener('keydown', handleDocumentKeydown);
+            window.removeEventListener('resize', handleNavigationResize);
             window.removeEventListener('error', handleWindowError);
             window.removeEventListener('unhandledrejection', handleUnhandledRejection);
             stopSyncingRetry();
@@ -4938,6 +4972,9 @@ const filePageSize = ref(25);
 
         return {
             isLoggedIn,
+            navigationOpen,
+            toggleNavigation,
+            closeNavigation,
             token,
             userInfo,
             currentMenu,
@@ -5101,7 +5138,6 @@ const filePageSize = ref(25);
             handleLogin,
             logout,
             handleCommand,
-            openLiteMode,
             saveProfile,
             handleMenuSelect,
             loadBuckets,
