@@ -1,23 +1,22 @@
-const clientCertificateHelpers = {
-    async isEnabled() {
+var clientCertificateHelpers = {
+    isEnabled: async function() {
         try {
-            const res = await api.get('/auth/runtime-config');
-            return res.data?.clientCertificateEnabled || false;
+            var res = await api.get('/auth/runtime-config');
+            return res.data && res.data.clientCertificateEnabled;
         } catch (e) {
             return false;
         }
     },
-    async login() {
-        // 无body，Bearer
+    login: async function() {
         return await api.post('/auth/certificate-login');
     },
-    async getCertificates() {
+    getCertificates: async function() {
         return await api.get('/account/certificates');
     },
-    async bindCertificate(password) {
-        return await api.post('/account/certificates', { password });
+    bindCertificate: async function(password) {
+        return await api.post('/account/certificates', { password: password });
     },
-    async revokeCertificate(id) {
+    revokeCertificate: async function(id) {
         return await api.delete('/account/certificates/' + id);
     }
 };
