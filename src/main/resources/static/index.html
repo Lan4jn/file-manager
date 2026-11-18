@@ -126,6 +126,7 @@
                         <template #dropdown>
                             <el-dropdown-menu>
                                 <el-dropdown-item command="profile">个人信息</el-dropdown-item>
+                                <el-dropdown-item command="cert-mgmt">证书管理</el-dropdown-item>
                                 <el-dropdown-item command="logout">退出登录</el-dropdown-item>
                             </el-dropdown-menu>
                         </template>
@@ -1588,6 +1589,26 @@
                 <el-button @click="showProfileDialog = false">取消</el-button>
                 <el-button type="primary" @click="saveProfile">保存</el-button>
             </template>
+        </el-dialog>
+
+        <el-dialog v-model="showCertDialog" title="证书管理" width="600px">
+            <div class="cert-mgmt-panel">
+                <el-table :data="userCertificates" class="cert-table" border stripe>
+                    <el-table-column prop="fingerprint" label="指纹" width="200"></el-table-column>
+                    <el-table-column label="过期时间" width="160">
+                        <template #default="scope">{{ new Date(scope.row.expiresAt).toLocaleString() }}</template>
+                    </el-table-column>
+                    <el-table-column label="操作">
+                        <template #default="scope">
+                            <el-button type="danger" size="small" @click="handleRevokeCert(scope.row.id)">撤销</el-button>
+                        </template>
+                    </el-table-column>
+                </el-table>
+                <div style="margin-top: 15px;">
+                    <el-input v-model="bindPassword" type="password" placeholder="请输入密码以绑定当前证书" show-password></el-input>
+                    <el-button type="primary" @click="handleBindCert" style="margin-top: 10px;">绑定当前TLS证书</el-button>
+                </div>
+            </div>
         </el-dialog>
 
         <el-dialog
