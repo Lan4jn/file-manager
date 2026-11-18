@@ -379,7 +379,7 @@ const filePageSize = ref(25);
         const userCertificates = ref([]);
         const loadUserCertificates = async () => {
             try {
-                const res = await clientCertificateHelpers.getCertificates();
+                const res = await certHelpers.getCertificates();
                 userCertificates.value = res.data || [];
             } catch (e) {
                 ElementPlus.ElMessage.error('加载证书列表失败');
@@ -627,6 +627,7 @@ const filePageSize = ref(25);
             baseURL: contextPathHelpers.joinContextPath(appContextPath, '/api'),
             timeout: 30000
         });
+        const certHelpers = createClientCertificateHelpers(api);
 
         const stringifyDiagnosticDetail = (detail) => {
             if (detail === null || detail === undefined) {
@@ -2234,7 +2235,7 @@ const filePageSize = ref(25);
         const handleCertLogin = async () => {
             loginLoading.value = true;
             try {
-                const res = await clientCertificateHelpers.login();
+                const res = await certHelpers.login();
                 if (res.code === 200) {
                     token.value = res.data.token;
                     localStorage.setItem('token', token.value);
@@ -2317,7 +2318,7 @@ const filePageSize = ref(25);
                 return;
             }
             try {
-                await clientCertificateHelpers.bindCertificate(bindPassword.value);
+                await certHelpers.bindCertificate(bindPassword.value);
                 ElementPlus.ElMessage.success('证书绑定成功');
                 bindPassword.value = '';
                 loadUserCertificates();
@@ -2328,7 +2329,7 @@ const filePageSize = ref(25);
 
         const handleRevokeCert = async (id) => {
             try {
-                await clientCertificateHelpers.revokeCertificate(id);
+                await certHelpers.revokeCertificate(id);
                 ElementPlus.ElMessage.success('证书已撤销');
                 loadUserCertificates();
             } catch (e) {
@@ -5013,7 +5014,7 @@ const filePageSize = ref(25);
         const clientCertEnabled = ref(false);
         const checkCertConfig = async () => {
             if (isHttps) {
-                clientCertEnabled.value = await clientCertificateHelpers.isEnabled();
+                clientCertEnabled.value = await certHelpers.isEnabled();
             }
         };
         onMounted(async () => {
