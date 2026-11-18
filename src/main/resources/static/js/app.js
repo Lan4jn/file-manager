@@ -375,6 +375,16 @@ const filePageSize = ref(25);
         const showBatchShareDialog = ref(false);
         const showUserDialog = ref(false);
         const showProfileDialog = ref(false);
+        const showCertDialog = ref(false);
+        const userCertificates = ref([]);
+        const loadUserCertificates = async () => {
+            try {
+                const res = await clientCertificateHelpers.getCertificates();
+                userCertificates.value = res.data || [];
+            } catch (e) {
+                ElementPlus.ElMessage.error('加载证书列表失败');
+            }
+        };
         const showRoleDialog = ref(false);
         const showMinioKeyDialog = ref(false);
         const showHelpDialog = ref(false);
@@ -2284,6 +2294,9 @@ const filePageSize = ref(25);
         const handleCommand = (command) => {
             if (command === 'logout') {
                 logout();
+            } else if (command === 'cert-mgmt') {
+                showCertDialog.value = true;
+                loadUserCertificates();
             } else if (command === 'profile') {
                 profileForm.value = {
                     nickname: userInfo.value.nickname || '',
