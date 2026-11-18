@@ -2310,6 +2310,32 @@ const filePageSize = ref(25);
             }
         };
 
+        const bindPassword = ref('');
+        const handleBindCert = async () => {
+            if (!bindPassword.value) {
+                ElementPlus.ElMessage.warning('请输入密码');
+                return;
+            }
+            try {
+                await clientCertificateHelpers.bindCertificate(bindPassword.value);
+                ElementPlus.ElMessage.success('证书绑定成功');
+                bindPassword.value = '';
+                loadUserCertificates();
+            } catch (e) {
+                ElementPlus.ElMessage.error(e.response?.data?.message || '绑定失败');
+            }
+        };
+
+        const handleRevokeCert = async (id) => {
+            try {
+                await clientCertificateHelpers.revokeCertificate(id);
+                ElementPlus.ElMessage.success('证书已撤销');
+                loadUserCertificates();
+            } catch (e) {
+                ElementPlus.ElMessage.error(e.response?.data?.message || '撤销失败');
+            }
+        };
+
         const saveProfile = async () => {
             try {
                 const profilePayload = {
@@ -5182,6 +5208,9 @@ const filePageSize = ref(25);
             handleCertLogin,
             logout,
             handleCommand,
+            bindPassword,
+            handleBindCert,
+            handleRevokeCert,
             saveProfile,
             handleMenuSelect,
             loadBuckets,
