@@ -2221,6 +2221,36 @@ const filePageSize = ref(25);
             }
         };
 
+        const handleCertLogin = async () => {
+            loginLoading.value = true;
+            try {
+                const res = await clientCertificateHelpers.login();
+                if (res.code === 200) {
+                    token.value = res.data.token;
+                    localStorage.setItem('token', token.value);
+                    userInfo.value = res.data;
+                    isLoggedIn.value = true;
+                    await loadCurrentPermissions();
+                    await loadPermissions();
+                    await loadInbox();
+                    await loadWorkbenchOverview();
+                    connectMessageSocket();
+                    currentMenu.value = workbenchHelpers.resolveInitialMenu(currentMenu.value, workbenchOverview.value, canAccessMenu);
+                    if (workbenchHelpers.shouldPreloadBucketsAfterLogin(currentMenu.value, Array.from(apiPermissionSet.value), isSuperAdmin.value)) {
+                        await loadBuckets();
+                    }
+                    handleMenuSelect(currentMenu.value);
+                } else {
+                    ElementPlus.ElMessage.error(res.message || '证书登录失败');
+                }
+            } catch (error) {
+                console.error('[CertLogin] Error:', error);
+                ElementPlus.ElMessage.error('证书登录异常');
+            } finally {
+                loginLoading.value = false;
+            }
+        };
+
         const logout = () => {
             token.value = '';
             localStorage.removeItem('token');
@@ -5136,6 +5166,7 @@ const filePageSize = ref(25);
             uploadHeaders,
             uploadData,
             handleLogin,
+            handleCertLogin,
             logout,
             handleCommand,
             saveProfile,
