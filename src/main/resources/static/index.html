@@ -1,45 +1,20 @@
-<!DOCTYPE html>
-<html lang="zh-CN" data-type="software" data-motion data-radius="soft">
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="page-type" content="software">
-    <meta name="site-kind" content="software">
-    <meta name="theme-color" content="#edf3f5">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="文件管理器">
-    <meta property="og:description" content="文件目录、上传下载与权限分享">
-    <meta property="og:image" content="./vendor/taste/login-preview.png">
-    <meta property="og:image:width" content="1440">
-    <meta property="og:image:height" content="900">
-    <meta property="og:image:alt" content="文件管理器登录与功能示意">
-    <meta name="twitter:card" content="summary_large_image">
-    <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>文件管理器</title>
-    <meta name="description" content="MinIO 文件与目录管理、上传下载和文件分享">
-    <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20260324">
     <link rel="alternate icon" type="image/x-icon" href="./favicon.ico?v=20260324">
     <link rel="stylesheet" href="./css/element-plus.css">
     <link rel="stylesheet" href="./css/app.css">
-    <link rel="stylesheet" href="./vendor/taste/motion/motion.css">
-    <link rel="stylesheet" href="./css/workspace-theme.css?v=build143">
-    <link rel="stylesheet" href="./css/workspace-blueprint.css?v=build143">
-    <link rel="stylesheet" href="./css/workspace-blueprint-layout.css?v=build143">
 </head>
-<body class="workspace-app">
+<body>
     <div id="app">
-        <a v-if="isLoggedIn" class="skip-link" href="#main-content">跳至主要内容</a>
         <!-- Login Page -->
-        <main v-if="!isLoggedIn" class="login-container">
-            <section class="login-entry hero" data-enter>
-            <div class="login-shell wrap">
-                <div class="login-content">
-                <section class="login-hero" aria-labelledby="login-title">
-                    <div class="login-brand">
-                        <span class="brand-mark" aria-hidden="true">M</span>
-                        <div><h1 class="heading-5" id="login-title" data-enter-whole>文件管理器</h1><p class="caption-5">Drive Powered by MinIO</p></div>
-                    </div>
+        <div v-if="!isLoggedIn" class="login-container">
+            <div class="login-shell">
+                <section class="login-hero">
                     <el-alert
                         v-if="showHttpsNotice"
                         class="https-notice"
@@ -52,30 +27,46 @@
                             <a :href="httpsSuggestionUrl" class="https-notice-link">点此跳转</a>
                         </template>
                     </el-alert>
+                    <div class="brand-badge">Drive Powered by MinIO</div>
+                    <h1>MINIO管理工作台</h1>
+                    <p>把对象存储、文件目录、分享外链和权限控制放进一个统一界面。</p>
+                    <div class="hero-grid">
+                        <article class="hero-card">
+                            <span>多桶管理</span>
+                            <strong>统一入口</strong>
+                        </article>
+                        <article class="hero-card">
+                            <span>文件协作</span>
+                            <strong>即传即管</strong>
+                        </article>
+                        <article class="hero-card">
+                            <span>外链分发</span>
+                            <strong>安全分享</strong>
+                        </article>
+                    </div>
                 </section>
                 <el-card class="login-card">
                     <div class="login-card-header">
                         <div>
-                            <h2 class="heading-6" id="login-form-title">账号登录</h2>
-                            <p class="body-6 login-intro">登录后访问你有权限的存储空间</p>
+                            <p class="eyebrow">Secure Access</p>
+                            <h2>登录文件管理器</h2>
                         </div>
                         <div class="login-card-actions">
                             <span class="version-chip">{{ displayVersionLabel }}</span>
+                            <button type="button" class="mode-switch-button" @click="openLiteMode">切换到轻量版</button>
                         </div>
                     </div>
-                    <el-form aria-labelledby="login-form-title" :model="loginForm" label-position="top" @submit.prevent="handleLogin">
-                        <el-form-item label="用户名" for="login-username">
+                    <el-form :model="loginForm" @submit.prevent="handleLogin">
+                        <el-form-item>
                             <el-input
-                                id="login-username" autocomplete="username" aria-label="用户名"
                                 v-model="loginForm.username"
                                 placeholder="用户名"
                                 prefix-icon="User"
                                 @keydown.enter.prevent="handleLogin"
                             ></el-input>
                         </el-form-item>
-                        <el-form-item label="密码" for="login-password">
+                        <el-form-item>
                             <el-input
-                                id="login-password" autocomplete="current-password" aria-label="密码"
                                 v-model="loginForm.password"
                                 type="password"
                                 placeholder="密码"
@@ -86,34 +77,14 @@
                         </el-form-item>
                         <el-form-item>
                             <el-button type="primary" native-type="submit" class="login-submit" :loading="loginLoading">进入工作台</el-button>
-                            <el-button v-if="clientCertEnabled" type="info" @click="handleCertLogin" :loading="loginLoading" style="width: 100%; margin-top: 10px;">证书登录</el-button>
                         </el-form-item>
                     </el-form>
                 </el-card>
-                </div>
-                <aside class="login-path-guide" aria-labelledby="login-path-title" data-enter-media>
-                    <h2 id="login-path-title">从存储桶找到文件</h2>
-                    <p>按目录浏览文件，上传、下载，或通过账号和链接分享。</p>
-                    <figure class="login-path-example">
-                        <figcaption>存储路径层级</figcaption>
-                        <ol class="login-path-tree">
-                            <li>
-                                <span><el-icon aria-hidden="true"><Box /></el-icon>存储桶</span>
-                                <ol><li>
-                                    <span><el-icon aria-hidden="true"><Folder /></el-icon>目录</span>
-                                    <ol><li><span><el-icon aria-hidden="true"><Folder /></el-icon>子目录</span></li></ol>
-                                </li></ol>
-                            </li>
-                        </ol>
-                        <code>存储桶 / 目录 / 子目录</code>
-                    </figure>
-                </aside>
             </div>
-            </section>
-        </main>
+        </div>
 
         <!-- Main App -->
-        <div v-else class="main-container" :data-page="currentMenu">
+        <div v-else class="main-container">
             <div class="app-backdrop"></div>
             <el-alert
                 v-if="showHttpsNotice"
@@ -128,18 +99,15 @@
                 </template>
             </el-alert>
             <!-- Header -->
-            <header class="header">
+            <div class="header">
                 <div class="header-left">
-                    <button type="button" class="workspace-nav-toggle" :class="{ 'is-open': navigationOpen }" @click="toggleNavigation" :aria-expanded="navigationOpen" aria-controls="workspace-navigation" aria-label="打开或关闭导航">
-                        <span class="nav-toggle-glyph" aria-hidden="true"><i></i><i></i></span>
-                    </button>
-                    <span class="workspace-page-icon" aria-hidden="true"><el-icon><component :is="({workbench: 'Monitor', buckets: 'Box', files: 'Folder', shares: 'Share', 'audit-logs': 'Document', users: 'User', roles: 'Avatar', config: 'Setting', 'minio-keys': 'Key'})[currentMenu] || 'Folder'" /></el-icon></span>
                     <div class="header-title-row">
                         <h2>{{ currentViewTitle }}</h2>
                         <p class="header-context">{{ currentViewDescription }}</p>
                     </div>
                 </div>
                 <div class="header-right">
+                    <button class="mode-switch-button" type="button" @click="openLiteMode">切换到轻量版</button>
                     <button class="ghost-action" @click="showVersionDialog = true">{{ displayVersionLabel }}</button>
                     <button v-if="canOpenDiagnostics" class="ghost-action" type="button" @click="showDiagnosticsDialog = true">
                         前端诊断
@@ -162,21 +130,24 @@
                         </template>
                     </el-dropdown>
                 </div>
-            </header>
-            <button v-if="navigationOpen" class="workspace-nav-backdrop" type="button" aria-label="关闭导航" @click="closeNavigation"></button>
+            </div>
 
             <!-- Main Content -->
-            <div class="content workspace-shell">
+            <div class="content">
                 <!-- Sidebar -->
-                <aside class="sidebar" id="workspace-navigation" :class="{ 'is-open': navigationOpen }" aria-label="主导航">
-                    <button type="button" class="workspace-nav-close" aria-label="关闭导航" @click="closeNavigation"><el-icon><Close /></el-icon></button>
+                <div class="sidebar">
                     <div class="sidebar-top">
                         <div class="sidebar-brand">
                             <div class="brand-mark">M</div>
                             <div>
-                                <strong class="title-3">文件管理器</strong>
-                                <p class="caption-5">Drive Powered by MinIO</p>
+                                <strong>Drive Powered by MinIO</strong>
+                                <p>对象存储工作台</p>
                             </div>
+                        </div>
+                        <div class="sidebar-card">
+                            <span>存储桶</span>
+                            <strong>{{ bucketCount }}</strong>
+                            <small>{{ currentPathLabel }}</small>
                         </div>
                     </div>
                     <el-menu :default-active="currentMenu" @select="handleMenuSelect">
@@ -238,15 +209,10 @@
                             </el-menu-item>
                         </el-tooltip>
                     </el-menu>
-                    <div class="sidebar-footer"><div class="sidebar-card">
-                            <span>存储桶</span>
-                            <strong>{{ bucketCount }}</strong>
-                            <small>{{ currentPathLabel }}</small>
-                        </div></div>
-                </aside>
+                </div>
 
                 <!-- Main Content Area -->
-                <main class="main-content" id="main-content" tabindex="-1" :inert="navigationOpen || undefined">
+                <div class="main-content">
                     <div v-if="!currentMenuAccessible" class="page-content">
                         <el-empty description="当前账号无权访问该功能"></el-empty>
                     </div>
@@ -254,8 +220,8 @@
                     <div v-if="currentMenu === 'workbench' && currentMenuAccessible" class="page-content page-content--workbench">
                         <div class="page-header page-header--workbench">
                             <div>
-                                <h3 class="heading-5">工作台</h3>
-                                <p>继续最近的目录操作，或打开收藏目录</p>
+                                <h3>{{ (userInfo.nickname || userInfo.username || '用户') + '，欢迎回来' }}</h3>
+                                <p>从这里继续最近目录操作，或快速进入收藏目录。</p>
                             </div>
                             <el-checkbox
                                 :model-value="workbenchOverview.defaultWorkbench"
@@ -266,50 +232,50 @@
                             </el-checkbox>
                         </div>
                         <div class="workbench-grid">
-                            <div class="workbench-directories">
-                                <section class="workbench-panel">
-                                    <div class="workbench-panel__header">
-                                        <div>
-                                            <h4>最近访问目录</h4>
-                                            <p>最近成功打开过的目录</p>
-                                        </div>
+                            <section class="workbench-panel">
+                                <div class="workbench-panel__header">
+                                    <div>
+                                        <h4>最近访问目录</h4>
+                                        <p>最近成功打开过的目录</p>
                                     </div>
-                                    <div v-if="workbenchLoading" class="workbench-empty">加载中...</div>
-                                    <div v-else-if="!workbenchOverview.recentDirectories.length" class="workbench-empty">还没有目录访问记录</div>
-                                    <button
-                                        v-for="item in workbenchOverview.recentDirectories"
-                                        :key="'recent-' + item.bucketName + '-' + item.directoryPath"
-                                        type="button"
-                                        class="workbench-directory"
-                                        @click="openWorkbenchDirectory(item)"
-                                    >
+                                </div>
+                                <div v-if="workbenchLoading" class="workbench-empty">加载中...</div>
+                                <div v-else-if="!workbenchOverview.recentDirectories.length" class="workbench-empty">还没有目录访问记录</div>
+                                <button
+                                    v-for="item in workbenchOverview.recentDirectories"
+                                    :key="'recent-' + item.bucketName + '-' + item.directoryPath"
+                                    type="button"
+                                    class="workbench-directory"
+                                    @click="openWorkbenchDirectory(item)"
+                                >
+                                    <strong>{{ item.directoryName || item.directoryPath || '目录' }}</strong>
+                                    <span>{{ item.bucketName }} / {{ item.directoryPath }}</span>
+                                </button>
+                            </section>
+                            <section class="workbench-panel">
+                                <div class="workbench-panel__header">
+                                    <div>
+                                        <h4>收藏目录</h4>
+                                        <p>常用目录快捷入口</p>
+                                    </div>
+                                </div>
+                                <div v-if="workbenchLoading" class="workbench-empty">加载中...</div>
+                                <div v-else-if="!workbenchOverview.favoriteDirectories.length" class="workbench-empty">还没有收藏目录</div>
+                                <button
+                                    v-for="item in workbenchOverview.favoriteDirectories"
+                                    :key="'favorite-' + item.bucketName + '-' + item.directoryPath"
+                                    type="button"
+                                    class="workbench-directory"
+                                    @click="openWorkbenchDirectory(item)"
+                                >
+                                    <div class="workbench-directory__content">
                                         <strong>{{ item.directoryName || item.directoryPath || '目录' }}</strong>
                                         <span>{{ item.bucketName }} / {{ item.directoryPath }}</span>
-                                    </button>
-                                </section>
-                                <section class="workbench-panel">
-                                    <div class="workbench-panel__header">
-                                        <div>
-                                            <h4>收藏目录</h4>
-                                            <p>常用目录快捷入口</p>
-                                        </div>
                                     </div>
-                                    <div v-if="workbenchLoading" class="workbench-empty">加载中...</div>
-                                    <div v-else-if="!workbenchOverview.favoriteDirectories.length" class="workbench-empty">还没有收藏目录</div>
-                                    <div
-                                        v-for="item in workbenchOverview.favoriteDirectories"
-                                        :key="'favorite-' + item.bucketName + '-' + item.directoryPath"
-                                        class="workbench-favorite"
-                                    >
-                                        <button type="button" class="workbench-directory workbench-directory__content" @click="openWorkbenchDirectory(item)">
-                                            <strong>{{ item.directoryName || item.directoryPath || '目录' }}</strong>
-                                            <span>{{ item.bucketName }} / {{ item.directoryPath }}</span>
-                                        </button>
-                                        <button type="button" class="workbench-directory__remove" @click.stop="removeFavoriteDirectory(item)">取消收藏</button>
-                                    </div>
-                                </section>
-                            </div>
-                            <section class="workbench-panel workbench-reminders">
+                                    <span class="workbench-directory__remove" @click.stop="removeFavoriteDirectory(item)">取消收藏</span>
+                                </button>
+                            </section>
+                            <section class="workbench-panel">
                                 <div class="workbench-panel__header">
                                     <div>
                                         <h4>提醒摘要</h4>
@@ -341,10 +307,10 @@
                     </div>
 
                     <!-- Bucket Management -->
-                    <div v-if="currentMenu === 'buckets' && currentMenuAccessible" class="page-content page-content--buckets">
+                    <div v-if="currentMenu === 'buckets' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>存储桶管理</h3>
-                            <div class="bucket-toolbar-actions">
+                            <div style="display: flex; gap: 8px;">
                                 <el-button v-if="hasApiPermission('API_BUCKET_MANAGE')" :loading="bucketStatsRefreshing" @click="refreshBucketStats">
                                     <el-icon><Refresh /></el-icon>
                                     刷新桶统计
@@ -365,8 +331,8 @@
                                     <el-tag v-if="row.compatible === false" size="small" type="warning" effect="plain" style="margin-left: 8px;">不兼容</el-tag>
                                 </template>
                             </el-table-column>
-                            <el-table-column prop="creationDate" label="创建时间" width="162" sortable="custom"></el-table-column>
-                            <el-table-column prop="objectCount" label="文件数量" width="90" sortable="custom">
+                            <el-table-column prop="creationDate" label="创建时间" width="180" sortable="custom"></el-table-column>
+                            <el-table-column prop="objectCount" label="文件数量" width="120" sortable="custom">
                                 <template #default="{ row }">
                                     <span v-if="row.statsStatus === 'NOT_CALCULATED'">未统计</span>
                                     <span v-else-if="row.statsStatus === 'PENDING' || row.statsStatus === 'RUNNING'">统计中</span>
@@ -376,7 +342,7 @@
                                     <span v-else>{{ row.objectCount ?? 0 }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column prop="totalSize" label="总大小" width="116" sortable="custom">
+                            <el-table-column prop="totalSize" label="总大小" width="120" sortable="custom">
                                 <template #default="{ row }">
                                     <span v-if="row.statsStatus === 'NOT_CALCULATED'">未统计</span>
                                     <span v-else-if="row.statsStatus === 'PENDING' || row.statsStatus === 'RUNNING'">统计中</span>
@@ -386,12 +352,12 @@
                                     <span v-else>{{ formatSize(row.totalSize) }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column prop="statsUpdatedAt" label="统计时间" width="162">
+                            <el-table-column prop="statsUpdatedAt" label="统计时间" width="180">
                                 <template #default="{ row }">
                                     {{ formatDateTime(row.statsUpdatedAt) }}
                                 </template>
                             </el-table-column>
-                            <el-table-column label="操作" width="184">
+                            <el-table-column label="操作" width="150">
                                 <template #default="{ row }">
                                     <el-button size="small" type="primary" @click="selectBucket(row)">管理文件</el-button>
                                     <el-button v-if="hasApiPermission('API_BUCKET_MANAGE')" size="small" type="danger" @click="deleteBucket(row)">删除</el-button>
@@ -402,8 +368,8 @@
 
                     <!-- File Manager -->
                     <div v-if="currentMenu === 'files' && currentMenuAccessible" class="page-content page-content--files">
-                        <div class="drive-overview drive-overview--compact drive-context">
-                            <article class="overview-card drive-context__item">
+                        <div class="drive-overview drive-overview--compact">
+                            <article class="overview-card">
                                 <span>当前存储桶</span>
                                 <el-select v-model="currentBucket" @change="onBucketSelect" class="bucket-select-full" popper-class="bucket-select-popper">
                                     <el-option
@@ -415,15 +381,15 @@
                                     ></el-option>
                                 </el-select>
                             </article>
-                            <article class="overview-card drive-context__item">
+                            <article class="overview-card">
                                 <span>目录数量</span>
                                 <strong>{{ folderCount }}</strong>
                             </article>
-                            <article class="overview-card drive-context__item">
+                            <article class="overview-card">
                                 <span>文件数量</span>
                                 <strong>{{ currentFileCount }}</strong>
                             </article>
-                            <article class="overview-card drive-context__item">
+                            <article class="overview-card">
                                 <span>已展示容量</span>
                                 <div class="capacity-info">
                                     <strong>{{ formatSize(currentPageSize) }}</strong>
@@ -433,25 +399,47 @@
                         </div>
 
                         <div class="path-strip">
-                            <div class="explorer-nav" role="group" aria-label="目录地址和文件操作"
-                                 @vue:mounted="({ el }) => el.ownerDocument.defaultView.WorkspaceFileToolbar.mount(el)"
-                                 @vue:before-unmount="({ el }) => el.ownerDocument.defaultView.WorkspaceFileToolbar.unmount(el)">
+                            <div class="explorer-nav">
+                                <div class="nav-buttons">
+                                    <el-tooltip content="后退" placement="top">
+                                        <el-button class="nav-btn" size="small" :disabled="!canGoBack" @click="goBack">
+                                            <span class="nav-symbol" aria-hidden="true">&larr;</span>
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="前进" placement="top">
+                                        <el-button class="nav-btn" size="small" :disabled="!canGoForward" @click="goForward">
+                                            <span class="nav-symbol" aria-hidden="true">&rarr;</span>
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="向上" placement="top">
+                                        <el-button class="nav-btn" size="small" @click="goUp">
+                                            <el-icon><Top /></el-icon>
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="刷新" placement="top">
+                                        <el-button class="nav-btn" size="small" @click="refreshFiles">
+                                            <el-icon><Refresh /></el-icon>
+                                        </el-button>
+                                    </el-tooltip>
+                                </div>
                                 <div class="path-input-wrapper" @click="startPathEdit">
                                     <!-- 路径节点展示模式 -->
                                     <div class="path-display" v-if="!isPathEditing" @click="startPathEdit">
                                         <div class="path-nodes">
                                             <template v-for="(node, index) in breadcrumb" :key="index">
-                                                <span class="path-node" :class="{ 'is-bucket': node.isBucket, 'is-folder': node.isFolder }" role="button" tabindex="0" @keydown.enter.stop.prevent="navigateToNode(node)" @keydown.space.stop.prevent="navigateToNode(node)" @click.stop="navigateToNode(node)">
+                                                <span class="path-node" :class="{ 'is-bucket': node.isBucket, 'is-folder': node.isFolder }" @click.stop="navigateToNode(node)">
                                                     {{ node.name }}
                                                 </span>
                                                 <span class="path-separator" v-if="index < breadcrumb.length - 1">/</span>
                                             </template>
                                             <span v-if="breadcrumb.length === 0" class="path-placeholder">点击这里输入路径</span>
-                                            </div>
-                                        <button type="button" class="path-edit-hotspot" aria-label="编辑地址栏"
-                                                title="编辑地址栏" @click.stop="startPathEdit">
-                                            <el-icon aria-hidden="true"><Edit /></el-icon>
-                                        </button>
+                                            <button
+                                                type="button"
+                                                class="path-edit-hotspot"
+                                                aria-label="编辑地址栏"
+                                                @click.stop="startPathEdit"
+                                            ></button>
+                                        </div>
                                     </div>
                                     <!-- 编辑模式 -->
                                     <input
@@ -466,93 +454,60 @@
                                         placeholder="输入路径后回车，如 /bucket/folder1/"
                                     />
                                 </div>
-                                <el-tooltip content="上传文件" placement="top">
-                                    <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'UPLOAD')" type="primary" size="small" class="file-toolbar-upload" @click="openUploadDialog">
-                                        <el-icon><Upload /></el-icon>
-                                        上传
-                                    </el-button>
-                                </el-tooltip>
-                                <details class="file-toolbar-more">
-                                    <summary aria-label="更多文件操作" aria-controls="file-toolbar-overflow">
-                                        <el-icon aria-hidden="true"><dots-three-vertical /></el-icon>更多
-                                    </summary>
-                                </details>
-                                <div id="file-toolbar-overflow" class="file-toolbar-overflow">
-                                    <div class="nav-buttons">
-                                        <el-tooltip content="后退" placement="top">
-                                            <el-button class="nav-btn" size="small" :disabled="!canGoBack" @click="goBack" aria-label="后退">
-                                                <el-icon><Back /></el-icon>
-                                                <span class="file-toolbar-nav-label">后退</span>
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="前进" placement="top">
-                                            <el-button class="nav-btn" size="small" :disabled="!canGoForward" @click="goForward" aria-label="前进">
-                                                <el-icon class="nav-forward"><Back /></el-icon>
-                                                <span class="file-toolbar-nav-label">前进</span>
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="向上" placement="top">
-                                            <el-button class="nav-btn" size="small" @click="goUp" aria-label="向上">
-                                                <el-icon><Top /></el-icon>
-                                                <span class="file-toolbar-nav-label">向上</span>
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="刷新" placement="top">
-                                            <el-button class="nav-btn" size="small" @click="refreshFiles" aria-label="刷新">
-                                                <el-icon><Refresh /></el-icon>
-                                                <span class="file-toolbar-nav-label">刷新</span>
-                                            </el-button>
-                                        </el-tooltip>
-                                    </div>
-                                    <div class="action-buttons">
-                                        <el-tooltip content="新建文件夹" placement="top">
-                                            <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'CREATE_FOLDER')" size="small" @click="showFolderDialog = true">
-                                                <el-icon><folder-add /></el-icon>
-                                                新建
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip :content="isCurrentDirectoryFavorite ? '取消收藏当前目录' : '收藏当前目录'" placement="top">
-                                            <el-button
-                                                v-if="currentFolder"
-                                                size="small"
-                                                :type="isCurrentDirectoryFavorite ? 'warning' : 'default'"
-                                                @click="toggleCurrentDirectoryFavorite"
-                                            >
-                                                <el-icon><Star /></el-icon>
-                                                {{ isCurrentDirectoryFavorite ? '已收藏' : '收藏目录' }}
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="批量分享" placement="top">
-                                            <el-button v-if="hasApiPermission('API_SHARE_MANAGE') && hasBucketPermission(currentBucket, 'SHARE')" type="success" size="small" @click="batchShare">
-                                                <el-icon><Share /></el-icon>
-                                                分享
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="批量下载" placement="top">
-                                            <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" type="warning" size="small" @click="batchDownload">
-                                                <el-icon><Download /></el-icon>
-                                                下载
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="批量移动" placement="top">
-                                            <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" size="small" @click="batchMove">
-                                                <el-icon><Rank /></el-icon>
-                                                移动
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="批量复制" placement="top">
-                                            <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" size="small" @click="batchCopy">
-                                                <el-icon><CopyDocument /></el-icon>
-                                                复制
-                                            </el-button>
-                                        </el-tooltip>
-                                        <el-tooltip content="批量删除" placement="top">
-                                            <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" type="danger" size="small" @click="batchDelete">
-                                                <el-icon><Delete /></el-icon>
-                                                删除
-                                            </el-button>
-                                        </el-tooltip>
-                                    </div>
+                                <div class="action-buttons">
+                                    <el-tooltip content="上传文件" placement="top">
+                                        <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'UPLOAD')" type="primary" size="small" @click="openUploadDialog">
+                                            <el-icon><Upload /></el-icon>
+                                            上传
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="新建文件夹" placement="top">
+                                        <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'CREATE_FOLDER')" size="small" @click="showFolderDialog = true">
+                                            <el-icon><folder-add /></el-icon>
+                                            新建
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip :content="isCurrentDirectoryFavorite ? '取消收藏当前目录' : '收藏当前目录'" placement="top">
+                                        <el-button
+                                            v-if="currentFolder"
+                                            size="small"
+                                            :type="isCurrentDirectoryFavorite ? 'warning' : 'default'"
+                                            @click="toggleCurrentDirectoryFavorite"
+                                        >
+                                            <el-icon><Star /></el-icon>
+                                            {{ isCurrentDirectoryFavorite ? '已收藏' : '收藏目录' }}
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="批量分享" placement="top">
+                                        <el-button v-if="hasApiPermission('API_SHARE_MANAGE') && hasBucketPermission(currentBucket, 'SHARE')" type="success" size="small" @click="batchShare">
+                                            <el-icon><Share /></el-icon>
+                                            分享
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="批量下载" placement="top">
+                                        <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" type="warning" size="small" @click="batchDownload">
+                                            <el-icon><Download /></el-icon>
+                                            下载
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="批量移动" placement="top">
+                                        <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" size="small" @click="batchMove">
+                                            <el-icon><Rank /></el-icon>
+                                            移动
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="批量复制" placement="top">
+                                        <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" size="small" @click="batchCopy">
+                                            <el-icon><CopyDocument /></el-icon>
+                                            复制
+                                        </el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="批量删除" placement="top">
+                                        <el-button v-if="hasApiPermission('API_FILE_OPERATE') && hasBucketPermission(currentBucket, 'BATCH')" type="danger" size="small" @click="batchDelete">
+                                            <el-icon><Delete /></el-icon>
+                                            删除
+                                        </el-button>
+                                    </el-tooltip>
                                 </div>
                             </div>
                         </div>
@@ -566,11 +521,11 @@
                                 @drop.prevent="handleFileDrop"
                         >
                             <div v-if="fileDropActive" class="file-drop-zone__hint">释放鼠标即可上传到当前目录</div>
-                            <el-table class="blueprint-file-table" :data="fileList" v-loading="fileLoading" @selection-change="handleSelectionChange" @sort-change="handleFileSortChange">
-                                <el-table-column type="selection" width="44" :selectable="canSelectFileRow"></el-table-column>
-                                <el-table-column prop="fileName" label="名称" min-width="240" sortable="custom">
+                            <el-table :data="fileList" v-loading="fileLoading" @selection-change="handleSelectionChange" @sort-change="handleFileSortChange">
+                                <el-table-column type="selection" width="55" :selectable="canSelectFileRow"></el-table-column>
+                                <el-table-column prop="fileName" label="名称" sortable="custom">
                                     <template #default="{ row }">
-                                        <div class="file-name" :data-kind="row.isFolder ? 'folder' : 'file'" :class="{ 'file-name--disabled': row.syncing }" role="button" :tabindex="row.syncing ? -1 : 0" :aria-disabled="!!row.syncing" @keydown.enter.prevent="handleFileNameClick(row)" @keydown.space.prevent="handleFileNameClick(row)" @click="handleFileNameClick(row)">
+                                        <div class="file-name" :class="{ 'file-name--disabled': row.syncing }" @click="handleFileNameClick(row)">
                                             <el-icon v-if="row.isFolder"><Folder /></el-icon>
                                             <el-icon v-else><Document /></el-icon>
                                             <span class="file-name__text">{{ row.fileName }}</span>
@@ -578,19 +533,19 @@
                                         </div>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="size" label="大小" width="96" class-name="file-row-number" sortable="custom">
+                                <el-table-column prop="size" label="大小" width="120" sortable="custom">
                                     <template #default="{ row }">
                                         <span v-if="!row.isFolder">{{ formatSize(row.size) }}</span>
                                         <span v-else>-</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="uploadTime" label="修改时间" width="162" class-name="file-row-number" sortable="custom">
+                                <el-table-column prop="uploadTime" label="修改时间" width="180" sortable="custom">
                                     <template #default="{ row }">
                                         <span v-if="row.syncing">同步中</span>
                                         <span v-else>{{ row.uploadTime || '-' }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="操作" width="208">
+                                <el-table-column label="操作" width="340">
                                     <template #default="{ row }">
                                         <div class="file-row-actions">
                                             <template v-for="action in getFileRowActions(row).primary" :key="action.code">
@@ -599,7 +554,6 @@
                                                         size="small"
                                                         :type="action.type || 'default'"
                                                         class="file-row-action-button"
-                                                        :aria-label="action.label"
                                                         :disabled="row.syncing || action.disabled"
                                                         @click="action.onClick"
                                                     >
@@ -609,35 +563,33 @@
                                                     </el-button>
                                                 </el-tooltip>
                                             </template>
-                                            <el-dropdown v-if="getFileRowActions(row).hasMore" trigger="click" :disabled="row.syncing">
-                                                <button
-                                                    type="button"
-                                                    class="file-row-more-trigger"
-                                                    :class="{ 'is-disabled': row.syncing }"
-                                                    :disabled="row.syncing"
-                                                    aria-label="更多操作"
-                                                >
-                                                    <el-icon class="file-row-more-icon"><dots-three-vertical /></el-icon>
-                                                </button>
-                                                <template #dropdown>
-                                                    <el-dropdown-menu>
-                                                        <el-dropdown-item
-                                                            v-for="action in getFileRowActions(row).more"
-                                                            :key="action.code"
-                                                            :disabled="row.syncing || action.disabled"
-                                                            @click="action.onClick"
-                                                        >
-                                                            <span class="file-row-menu-item" :class="{ 'is-danger': action.type === 'danger' }">
-                                                                <el-icon v-if="action.iconComponent" class="file-row-menu-item__icon">
-                                                                    <component :is="action.iconComponent" />
-                                                                </el-icon>
-                                                                <span>{{ action.label }}</span>
-                                                            </span>
-                                                        </el-dropdown-item>
-                                                    </el-dropdown-menu>
-                                                </template>
-                                            </el-dropdown>
                                         </div>
+                                        <el-dropdown v-if="getFileRowActions(row).hasMore" trigger="click" :disabled="row.syncing">
+                                            <span
+                                                class="file-row-more-trigger"
+                                                :class="{ 'is-disabled': row.syncing }"
+                                                aria-label="更多操作"
+                                            >
+                                                <span class="file-row-more-icon">⋮</span>
+                                            </span>
+                                            <template #dropdown>
+                                                <el-dropdown-menu>
+                                                    <el-dropdown-item
+                                                        v-for="action in getFileRowActions(row).more"
+                                                        :key="action.code"
+                                                        :disabled="row.syncing || action.disabled"
+                                                        @click="action.onClick"
+                                                    >
+                                                        <span class="file-row-menu-item" :class="{ 'is-danger': action.type === 'danger' }">
+                                                            <el-icon v-if="action.iconComponent" class="file-row-menu-item__icon">
+                                                                <component :is="action.iconComponent" />
+                                                            </el-icon>
+                                                            <span>{{ action.label }}</span>
+                                                        </span>
+                                                    </el-dropdown-item>
+                                                </el-dropdown-menu>
+                                            </template>
+                                        </el-dropdown>
                                         <span v-if="row.syncing" class="file-action-hint">同步完成后可操作</span>
                                     </template>
                                 </el-table-column>
@@ -659,7 +611,7 @@
                     </div>
 
                     <!-- Shares -->
-                    <div v-if="currentMenu === 'shares' && currentMenuAccessible" class="page-content page-content--shares">
+                    <div v-if="currentMenu === 'shares' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>我的分享</h3>
                             <el-tooltip content="查看和管理您创建的所有分享链接" placement="top" effect="light">
@@ -838,7 +790,7 @@
                     </div>
 
                     <!-- Audit Logs -->
-                    <div v-if="currentMenu === 'audit-logs' && currentMenuAccessible" class="page-content page-content--audit">
+                    <div v-if="currentMenu === 'audit-logs' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>审计日志</h3>
                         </div>
@@ -898,7 +850,7 @@
                     </div>
 
                     <!-- User Management -->
-                    <div v-if="currentMenu === 'users' && currentMenuAccessible" class="page-content page-content--users">
+                    <div v-if="currentMenu === 'users' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>用户管理</h3>
                             <el-button v-if="hasApiPermission('API_USER_MANAGE')" type="primary" @click="openCreateUserDialog">
@@ -954,7 +906,7 @@
                     </div>
 
                     <!-- Role Management -->
-                    <div v-if="currentMenu === 'roles' && currentMenuAccessible" class="page-content page-content--roles">
+                    <div v-if="currentMenu === 'roles' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>角色管理</h3>
                             <el-button v-if="hasApiPermission('API_ROLE_MANAGE')" type="primary" @click="openCreateRoleDialog">
@@ -988,16 +940,10 @@
                     </div>
 
                     <!-- Config -->
-                    <div v-if="currentMenu === 'config' && currentMenuAccessible" class="page-content page-content--settings">
+                    <div v-if="currentMenu === 'config' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>系统配置</h3>
                         </div>
-                        <nav class="settings-section-nav" aria-label="设置分区">
-                            <a href="#settings-file"><el-icon aria-hidden="true"><Folder /></el-icon>文件规则</a>
-                            <a href="#settings-share"><el-icon aria-hidden="true"><Share /></el-icon>分享设置</a>
-                            <a href="#settings-download"><el-icon aria-hidden="true"><Download /></el-icon>下载设置</a>
-                        </nav>
-                        <h4 id="settings-file">文件规则</h4>
                         <el-form label-width="120px" style="max-width: 600px">
                             <el-form-item label="允许的文件类型">
                                 <el-tooltip content="用户只能上传指定扩展名的文件，多个用逗号分隔" placement="top" effect="light">
@@ -1010,14 +956,14 @@
                                     <el-icon class="form-help"><question-filled /></el-icon>
                                 </el-tooltip>
                                 <el-input-number v-model="fileConfig.maxFileSizeMB" :min="-1" :max="102400"></el-input-number>
-                                <span style="margin-left: 12px">MB (-1表示无限制)</span>
+                                <span style="margin-left: 10px">MB (-1表示无限制)</span>
                             </el-form-item>
                             <el-form-item label="前端分块下载阈值">
                                 <el-tooltip content="单个文件达到该大小后，前端将使用下载任务中心和分块下载模式" placement="top" effect="light">
                                     <el-icon class="form-help"><question-filled /></el-icon>
                                 </el-tooltip>
                                 <el-input-number v-model="fileConfig.frontendDownloadThresholdMB" :min="1" :max="102400"></el-input-number>
-                                <span style="margin-left: 12px">MB</span>
+                                <span style="margin-left: 10px">MB</span>
                             </el-form-item>
                             <el-form-item label="上传窗口模式">
                                 <el-select v-model="fileConfig.uploadDialogMode" style="width: 220px">
@@ -1131,35 +1077,35 @@
                             </el-form-item>
                         </el-form>
                         <el-divider></el-divider>
-                        <h4 id="settings-share">分享设置</h4>
+                        <h4>分享设置</h4>
                         <el-form label-width="160px" style="max-width: 600px">
                             <el-form-item label="批量分享/目录分享大小限制">
                                 <el-tooltip content="批量分享和目录分享时，压缩包的最大大小限制" placement="top" effect="light">
                                     <el-icon class="form-help"><question-filled /></el-icon>
                                 </el-tooltip>
                                 <el-input-number v-model="shareConfig.batchShareMaxSizeGB" :min="1" :max="100"></el-input-number>
-                                <span style="margin-left: 12px">GB</span>
+                                <span style="margin-left: 10px">GB</span>
                             </el-form-item>
                             <el-form-item label="分享链接有效期">
                                 <el-tooltip content="分享链接的默认有效期" placement="top" effect="light">
                                     <el-icon class="form-help"><question-filled /></el-icon>
                                 </el-tooltip>
                                 <el-input-number v-model="shareConfig.expireHours" :min="1" :max="8760"></el-input-number>
-                                <span style="margin-left: 12px">小时</span>
+                                <span style="margin-left: 10px">小时</span>
                             </el-form-item>
                             <el-form-item>
                                 <el-button v-if="isSuperAdmin" type="primary" @click="saveShareConfig">保存分享设置</el-button>
                             </el-form-item>
                         </el-form>
                         <el-divider></el-divider>
-                        <h4 id="settings-download">下载设置</h4>
+                        <h4>下载设置</h4>
                         <el-form label-width="160px" style="max-width: 600px">
                             <el-form-item label="批量下载大小限制">
                                 <el-tooltip content="批量下载时，压缩包的最大大小限制" placement="top" effect="light">
                                     <el-icon class="form-help"><question-filled /></el-icon>
                                 </el-tooltip>
                                 <el-input-number v-model="shareConfig.batchDownloadMaxSizeGB" :min="1" :max="100"></el-input-number>
-                                <span style="margin-left: 12px">GB</span>
+                                <span style="margin-left: 10px">GB</span>
                             </el-form-item>
                             <el-form-item>
                                 <el-button v-if="isSuperAdmin" type="primary" @click="saveShareConfig">保存下载设置</el-button>
@@ -1168,7 +1114,7 @@
                     </div>
 
                     <!-- MinIO API Keys -->
-                    <div v-if="currentMenu === 'minio-keys' && currentMenuAccessible" class="page-content page-content--keys">
+                    <div v-if="currentMenu === 'minio-keys' && currentMenuAccessible" class="page-content">
                         <div class="page-header">
                             <h3>MinIO密钥管理</h3>
                             <div class="header-actions">
@@ -1215,7 +1161,7 @@
                             </el-table-column>
                         </el-table>
                     </div>
-                </main>
+                </div>
             </div>
 
         </div>
@@ -1240,7 +1186,7 @@
                 </el-form-item>
                 <el-form-item label="有效期(天)">
                     <el-input-number v-model="minioKeyForm.expireDays" :min="0" :max="3650"></el-input-number>
-                    <span style="margin-left: 12px">0表示永不过期</span>
+                    <span style="margin-left: 10px">0表示永不过期</span>
                 </el-form-item>
             </el-form>
             <template #footer>
@@ -1251,10 +1197,10 @@
 
         <!-- Upload Dialog -->
         <el-dialog v-model="showUploadDialog" title="上传文件" width="500px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="!uploading">
-            <el-alert type="info" :closable="false" style="margin-bottom: 16px">
+            <el-alert type="info" :closable="false" style="margin-bottom: 15px">
                 上传到: <strong>{{ currentBucket }}</strong><span v-if="currentFolder"> / <strong>{{ currentFolder }}</strong></span>
             </el-alert>
-            <el-alert type="info" :closable="false" style="margin-bottom: 16px">
+            <el-alert type="info" :closable="false" style="margin-bottom: 15px">
                 <el-tooltip :content="fileConfig.allowedExtensionsText || '无限制'" placement="top" effect="light">
                     <span style="cursor: pointer; text-decoration: underline;">查看支持的文件类型</span>
                 </el-tooltip>
@@ -1337,10 +1283,10 @@
         </el-dialog>
 
         <el-dialog v-model="showTransferDialog" :title="transferState.operation === 'MOVE' ? '移动文件' : '复制文件'" width="560px">
-            <el-alert type="info" :closable="false" style="margin-bottom: 16px">
+            <el-alert type="info" :closable="false" style="margin-bottom: 15px">
                 {{ transferSummary }}
             </el-alert>
-            <el-descriptions :column="1" border size="small" style="margin-bottom: 16px">
+            <el-descriptions :column="1" border size="small" style="margin-bottom: 15px">
                 <el-descriptions-item label="当前存储桶">{{ currentBucket }}</el-descriptions-item>
                 <el-descriptions-item label="目标目录">{{ transferTargetLabel }}</el-descriptions-item>
             </el-descriptions>
@@ -1892,7 +1838,7 @@
             </transition>
             <button class="message-center-trigger" type="button" @click="messageCenterVisible = !messageCenterVisible">
                 <el-badge :value="inboxUnreadCount" :hidden="!inboxUnreadCount">
-                    <el-icon class="message-center-trigger__icon"><chat-circle /></el-icon>
+                    <span class="message-center-trigger__icon">信</span>
                 </el-badge>
                 <span class="message-center-trigger__text">消息中心</span>
             </button>
@@ -2054,30 +2000,30 @@
                                     v-if="task.type === 'single-file' && task.status === 'running'"
                                     type="button"
                                     class="download-task-center__action"
-                                    title="暂停下载" aria-label="暂停下载"
+                                    title="暂停下载"
                                     @click.stop="pauseDownloadTask(task)"
-                                ><el-icon><Pause /></el-icon></button>
+                                >⏸</button>
                                 <button
                                     v-if="task.type === 'single-file' && task.status === 'paused'"
                                     type="button"
                                     class="download-task-center__action"
-                                    title="继续下载" aria-label="继续下载"
+                                    title="继续下载"
                                     @click.stop="resumeDownloadTask(task)"
-                                ><el-icon><Play /></el-icon></button>
+                                >▶</button>
                                 <button
                                     v-if="task.status === 'running' || task.status === 'paused'"
                                     type="button"
                                     class="download-task-center__action download-task-center__action--danger"
-                                    title="取消下载" aria-label="取消下载"
+                                    title="取消下载"
                                     @click.stop="cancelDownloadTask(task)"
-                                ><el-icon><Close /></el-icon></button>
+                                >✕</button>
                                 <button
                                     v-if="task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled'"
                                     type="button"
                                     class="download-task-center__action"
-                                    title="重新下载" aria-label="重新下载"
+                                    title="重新下载"
                                     @click.stop="retryDownloadTask(task)"
-                                ><el-icon><Refresh /></el-icon></button>
+                                >↻</button>
                             </div>
                         </div>
                         <div class="download-task-center__meta">
@@ -2109,11 +2055,10 @@
         console.log('Vue loaded:', typeof Vue);
     </script>
     <script src="./js/element-plus.full.js"></script>
-    <script src="./vendor/element-plus/zh-cn.js"></script>
     <script>
         console.log('ElementPlus loaded:', typeof ElementPlus);
     </script>
-    <script src="./js/workspace-icons.js"></script>
+    <script src="./js/element-icons.js"></script>
     <script>
         console.log('ElementPlusIconsVue loaded:', typeof ElementPlusIconsVue);
     </script>
@@ -2140,8 +2085,6 @@
     <script src="./js/rename-helpers.js"></script>
     <script src="./js/url-helpers.js"></script>
     <script src="./js/message-center-helpers.js"></script>
-    <script src="./js/workspace-file-toolbar.js?v=build143"></script>
     <script src="./js/app.js"></script>
-    <script type="module" src="./js/workspace-motion.js?v=build143"></script>
 </body>
 </html>
