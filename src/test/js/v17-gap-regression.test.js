@@ -33,10 +33,10 @@ test('should render compact title and description row in main header', () => {
     assert.match(indexHtml, /class="header-context"/);
 });
 
-test('should render workbench welcome controls in page header without hero panel', () => {
+test('should render workbench title and default-entry controls without hero panel', () => {
     assert.doesNotMatch(indexHtml, /workbench-panel--hero/);
     assert.match(indexHtml, /<div class="page-header page-header--workbench">/);
-    assert.match(indexHtml, /<h3>{{ \(userInfo\.nickname \|\| userInfo\.username \|\| '用户'\) \+ '，欢迎回来' }}<\/h3>/);
+    assert.match(indexHtml, /<h3 class="heading-5">工作台<\/h3>/);
     assert.match(indexHtml, /下次登录默认显示工作台/);
 });
 
@@ -48,7 +48,7 @@ test('should render unread badge and share content area for workbench reminders'
 
 test('should use compact file page layout classes', () => {
     assert.match(indexHtml, /class="page-content page-content--files"/);
-    assert.match(indexHtml, /class="drive-overview drive-overview--compact"/);
+    assert.match(indexHtml, /class="drive-overview drive-overview--compact drive-context"/);
     assert.match(appCss, /\.page-content--files/);
     assert.match(appCss, /\.drive-overview--compact/);
 });

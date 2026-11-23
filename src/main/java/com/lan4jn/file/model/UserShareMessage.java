@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 
@@ -22,6 +23,7 @@ public class UserShareMessage {
     private String senderUsername;
     private String shareCode;
     private String messageType;
+    @Lob
     private String body;
     private String originSenderUsername;
     private String forwardedByUsername;

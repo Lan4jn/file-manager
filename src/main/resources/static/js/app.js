@@ -1543,7 +1543,7 @@ const filePageSize = ref(25);
             );
         };
 
-        const runChunkedFileDownload = async (file, session, taskId) => {
+        const runChunkedFileDownload = async (file, session, taskId, fileHandle) => {
             const currentTaskId = taskId || addDownloadTask(createDownloadTask({
                 type: 'single-file',
                 name: file.fileName,
@@ -1608,23 +1608,7 @@ const filePageSize = ref(25);
                 retryHandler: () => runChunkedFileDownload(file, session, currentTaskId)
             });
             try {
-                if (downloadHelpers.supportsStreamToDisk && downloadHelpers.supportsStreamToDisk()) {
-                    await downloadHelpers.streamDownloadToDisk({
-                        url: directUrl,
-                        fileName: file.fileName,
-                        totalSize: file.size || 0,
-                        headers: buildDownloadHeadersForUrl(directUrl),
-                        onProgress: progressHandler
-                    });
-                    completeDownloadTask(currentTaskId, {
-                        step: '保存完成',
-                        downloadedBytes: file.size || 0
-                    });
-                    ElementPlus.ElMessage.success('下载完成');
-                    return;
-                }
-
-                if (canUseNativeDownload(nativeUrl)) {
+                if (!fileHandle && !downloadHelpers.supportsStreamToDisk?.() && canUseNativeDownload(nativeUrl)) {
                     updateDownloadTask(currentTaskId, {
                         step: '已交给浏览器下载',
                         progress: 100,
@@ -1642,6 +1626,7 @@ const filePageSize = ref(25);
                 }
 
                 const controller = downloadHelpers.createChunkedDownloader({
+                    fileHandle,
                     url: directUrl,
                     fileName: file.fileName,
                     totalSize: file.size || 0,
@@ -1669,6 +1654,7 @@ const filePageSize = ref(25);
                 });
                 ElementPlus.ElMessage.success('下载完成');
             } catch (error) {
+                if (error?.name === 'AbortError') { markCancelledDownloadTask(currentTaskId); return; }
                 if (fallbackChunkedDownloadToNative(error)) {
                     return;
                 }
@@ -2185,6 +2171,23 @@ const filePageSize = ref(25);
         };
 
         // Methods
+        const finishLogin = async (data) => {
+            token.value = data.token;
+            localStorage.setItem('token', token.value);
+            userInfo.value = data;
+            isLoggedIn.value = true;
+            await loadCurrentPermissions();
+            await loadPermissions();
+            await loadInbox();
+            await loadWorkbenchOverview();
+            connectMessageSocket();
+            currentMenu.value = workbenchHelpers.resolveInitialMenu(currentMenu.value, workbenchOverview.value, canAccessMenu);
+            if (workbenchHelpers.shouldPreloadBucketsAfterLogin(currentMenu.value, Array.from(apiPermissionSet.value), isSuperAdmin.value)) {
+                await loadBuckets();
+            }
+            handleMenuSelect(currentMenu.value);
+        };
+
         const handleLogin = async () => {
             console.log('[Login] Starting login attempt');
             if (!loginForm.value.username || !loginForm.value.password) {
@@ -2205,22 +2208,8 @@ const filePageSize = ref(25);
                     challengeId: challengeData.challengeId,
                     passwordProof: passwordProof
                 });
-                console.log('[Login] Response received:', res);
                 if (res.code === 200) {
-                    token.value = res.data.token;
-                    localStorage.setItem('token', token.value);
-                    userInfo.value = res.data;
-                    isLoggedIn.value = true;
-                    await loadCurrentPermissions();
-                    await loadPermissions();
-                    await loadInbox();
-                    await loadWorkbenchOverview();
-                    connectMessageSocket();
-                    currentMenu.value = workbenchHelpers.resolveInitialMenu(currentMenu.value, workbenchOverview.value, canAccessMenu);
-                    if (workbenchHelpers.shouldPreloadBucketsAfterLogin(currentMenu.value, Array.from(apiPermissionSet.value), isSuperAdmin.value)) {
-                        await loadBuckets();
-                    }
-                    handleMenuSelect(currentMenu.value);
+                    await finishLogin(res.data);
                 } else {
                     ElementPlus.ElMessage.error(res.message || '登录失败');
                 }
@@ -2237,20 +2226,7 @@ const filePageSize = ref(25);
             try {
                 const res = await certHelpers.login();
                 if (res.code === 200) {
-                    token.value = res.data.token;
-                    localStorage.setItem('token', token.value);
-                    userInfo.value = res.data;
-                    isLoggedIn.value = true;
-                    await loadCurrentPermissions();
-                    await loadPermissions();
-                    await loadInbox();
-                    await loadWorkbenchOverview();
-                    connectMessageSocket();
-                    currentMenu.value = workbenchHelpers.resolveInitialMenu(currentMenu.value, workbenchOverview.value, canAccessMenu);
-                    if (workbenchHelpers.shouldPreloadBucketsAfterLogin(currentMenu.value, Array.from(apiPermissionSet.value), isSuperAdmin.value)) {
-                        await loadBuckets();
-                    }
-                    handleMenuSelect(currentMenu.value);
+                    await finishLogin(res.data);
                 } else {
                     ElementPlus.ElMessage.error(res.message || '证书登录失败');
                 }
@@ -2318,7 +2294,9 @@ const filePageSize = ref(25);
                 return;
             }
             try {
-                await certHelpers.bindCertificate(bindPassword.value);
+                const password = bindPassword.value;
+                bindPassword.value = '';
+                await certHelpers.bindCertificate(password);
                 ElementPlus.ElMessage.success('证书绑定成功');
                 bindPassword.value = '';
                 loadUserCertificates();
@@ -2329,11 +2307,12 @@ const filePageSize = ref(25);
 
         const handleRevokeCert = async (id) => {
             try {
+                await ElementPlus.ElMessageBox.confirm('撤销后，该设备不能再凭这张证书登录。是否继续？', '撤销客户端证书', { type: 'warning' });
                 await certHelpers.revokeCertificate(id);
                 ElementPlus.ElMessage.success('证书已撤销');
                 loadUserCertificates();
             } catch (e) {
-                ElementPlus.ElMessage.error(e.response?.data?.message || '撤销失败');
+                if (e !== 'cancel' && e !== 'close') ElementPlus.ElMessage.error('撤销失败');
             }
         };
 
@@ -3329,7 +3308,10 @@ const filePageSize = ref(25);
 
             // 文件下载
               try {
-                  const sessionRes = await api.post(transferUiHelpers.resolveDownloadSessionUrl({
+                  const useTaskCenter = shouldUseTaskCenterForFile(file);
+                   const fileHandle = useTaskCenter && downloadHelpers.supportsStreamToDisk?.()
+                       ? await window.showSaveFilePicker({suggestedName: file.fileName || 'download.bin'}) : null;
+                   const sessionRes = await api.post(transferUiHelpers.resolveDownloadSessionUrl({
                       scene: 'FILE',
                       bucket: currentBucket.value,
                       objectName: file.objectName
@@ -3347,12 +3329,13 @@ const filePageSize = ref(25);
                       downloadUrl: session.downloadUrl,
                       fallbackUrl: session.fallbackUrl
                   });
-                  if (shouldUseTaskCenterForFile(file)) {
-                      await runChunkedFileDownload(file, session);
+                  if (useTaskCenter) {
+                      await runChunkedFileDownload(file, session, null, fileHandle);
                       return;
                   }
                   await transferUiHelpers.runSingleFileDownload(session, (url) => openNativeDownload(url));
               } catch (error) {
+                  if (error?.name === 'AbortError') return;
                   ElementPlus.ElMessage.error('下载失败: ' + (error.response?.data?.message || error.message || '未知错误'));
               }
           };
@@ -5010,16 +4993,8 @@ const filePageSize = ref(25);
         };
 
         // Lifecycle
-        const isHttps = window.location.protocol === 'https:';
-        const clientCertEnabled = ref(false);
-        const checkCertConfig = async () => {
-            if (isHttps) {
-                clientCertEnabled.value = await certHelpers.isEnabled();
-            }
-        };
-        onMounted(async () => {
-            await checkCertConfig();
-
+        const clientCertEnabled = computed(() => window.location.protocol === 'https:' && runtimeConfig.value.clientCertificateEnabled === true);
+        onMounted(() => {
             loadRuntimeConfig();
             checkAuth();
             document.addEventListener('click', handleDocumentClick);
@@ -5162,6 +5137,9 @@ const filePageSize = ref(25);
             permissionInfo,
             permissionList,
             isAdmin,
+            certificateApi: api,
+            certificateIssuanceEnabled: computed(() => runtimeConfig.value.certificateIssuanceEnabled === true),
+            copyText,
             isSuperAdmin,
             menuPermissionOptions,
             apiPermissionOptions,
@@ -5206,7 +5184,7 @@ const filePageSize = ref(25);
             uploadHeaders,
             uploadData,
             handleLogin,
-            handleCertLogin,
+            handleCertLogin, clientCertEnabled, showCertDialog, userCertificates,
             logout,
             handleCommand,
             bindPassword,
@@ -5356,4 +5334,5 @@ app.component('folderadd', ElementPlusIconsVue.FolderAdd);
 app.component('copydocument', ElementPlusIconsVue.CopyDocument);
 
 app.use(ElementPlus, { locale: zhCnLocale });
+app.component('standard-cert-admin', StandardCertUi.component);
 app.mount('#app');

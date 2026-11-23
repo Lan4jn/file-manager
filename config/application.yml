@@ -66,11 +66,9 @@ app:
     force-https: true
     # 可选的纯 HTTP 端口，设为 -1 表示关闭 HTTP 监听
     http-port: 18080
+  datasource-mirror:
+    enabled: false
 
 logging:
   level:
     com.lan4jn.file: info
-
-ui:
-  # full = 完整版界面，lite = 轻量版界面
-  mode: full

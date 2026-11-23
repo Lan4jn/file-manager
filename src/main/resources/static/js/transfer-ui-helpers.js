@@ -116,7 +116,24 @@
         if (!response.ok) {
             throw new Error('下载失败: HTTP ' + response.status);
         }
-        var blob = await response.blob();
+        // This fallback buffers only small files; native/signed and file-system downloads stream instead.
+        var cap = 100 * 1024 * 1024;
+        var length = Number(response.headers.get('Content-Length'));
+        var message = '文件超过浏览器内存下载上限，请使用支持写盘的浏览器或授权下载直链';
+        if (length > cap) { if (response.body) await response.body.cancel(); throw new Error(message); }
+        var reader = response.body && response.body.getReader();
+        if (!reader) throw new Error('浏览器不支持安全的分段读取，请使用授权下载直链');
+        var parts = [], count = 0;
+        try {
+            while (true) {
+                var item = await reader.read();
+                if (item.done) break;
+                count += item.value.byteLength;
+                if (count > cap) { await reader.cancel(); throw new Error(message); }
+                parts.push(item.value);
+            }
+        } finally { reader.releaseLock(); }
+        var blob = new Blob(parts, {type: response.headers.get('Content-Type') || 'application/octet-stream'});
         saveBlob(blob, fileName);
         return url;
     }
