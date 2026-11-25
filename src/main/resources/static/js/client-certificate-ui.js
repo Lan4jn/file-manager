@@ -22,3 +22,7 @@ var createClientCertificateHelpers = function(api) {
         }
     };
 };
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = createClientCertificateHelpers;
+}

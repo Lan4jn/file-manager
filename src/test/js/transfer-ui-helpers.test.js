@@ -49,10 +49,7 @@ test('should defer object url revoke until after blob download is handed off', a
             remove: () => {}
         })
     };
-    global.fetch = async () => ({
-        ok: true,
-        blob: async () => new Blob(['hello'])
-    });
+    global.fetch = async () => new Response('hello');
     global.setTimeout = (fn, delay) => {
         timers.push({ fn, delay });
         return timers.length;
@@ -116,10 +113,7 @@ test('should fetch archive download with auth for authenticated batch archive ur
     };
     global.fetch = async (url, options) => {
         fetchCalls.push({ url, options });
-        return {
-            ok: true,
-            blob: async () => new Blob(['zip'])
-        };
+        return new Response('zip');
     };
     global.setTimeout = (fn) => {
         fn();
