@@ -1,0 +1,27 @@
+/* Shared structural details for the Carbon & Mineral workspace. Page layouts live with their feature. */
+.workspace-app .page-content {
+    min-width: 0;
+}
+
+.workspace-app .zone-inline-badge {
+    margin-inline-start: 4px;
+    vertical-align: middle;
+}
+
+.workspace-app .https-notice {
+    border: 1px solid var(--warning-border);
+    border-radius: var(--r2);
+    background: var(--ro-soft);
+    color: var(--ro);
+}
+
+.workspace-app .https-notice .el-alert__description,
+.workspace-app .https-notice-link {
+    color: inherit;
+}
+
+@media (min-width: 1920px) {
+    .workspace-app .business-page-note {
+        max-width: 70ch;
+    }
+}

@@ -4,7 +4,7 @@
 
 ## 版本信息
 
-- 当前版本：`v1.6`
+- 当前版本：`2.0-beta-build162`
 - JDK：`17+`
 - Spring Boot：`3.2.5`
 
@@ -47,13 +47,13 @@
 
 - JDK 17 或更高版本
 - Maven 3.8+
-- 可访问的 MinIO 服务
+- MinIO 仅是可选存储后端；独立 Agent 使用本地文件系统，不依赖 MinIO 或数据库。
 
 ## 快速开始
 
 ### 1. 准备配置
 
-项目运行时优先从 Jar 同级目录的 `config/` 读取 YAML 配置：
+项目从部署目录的 `config/` 读取外部 YAML 配置。先切换到包含 `config/`、`data/`、`logs/` 的工作目录，再运行 JAR；JAR 路径可为相对路径或绝对路径：
 
 - `config/application.yml`
 - `config/application-dev.yml`
@@ -106,16 +106,26 @@ jwt:
 
 ```bash
 mvn clean package
-ENV_FILE=dev java -jar target/file-manager-1.6.jar
+ENV_FILE=dev java -jar server/target/file-manager-server-2.0-beta-build162.jar
 ```
 
-开发阶段也可以直接运行：
+开发验证也建议使用上述 JAR 命令，以便使用和部署一致的工作目录。
+
+### 4. 启动独立存储 Agent
 
 ```bash
-ENV_FILE=dev mvn spring-boot:run
+ENV_FILE=dev java -jar agent/target/file-manager-agent-2.0-beta-build162.jar
 ```
 
-### 4. 默认账号
+与主服务联动时，为两个进程设置相同的 `ENV_FILE`。
+
+Agent 默认监听 `https://127.0.0.1:19091/`，需要可用的 TLS 密钥库。依次读取工作目录下的 `config/application.yml`、`config/application-${ENV_FILE}.yml`、`config/agent.yml`；环境变量和 `--key=value` 可继续覆盖。旧参数 `--mode=agent` 可省略。手动启动时，可在隔离可信内网显式设置 `agent.ssl.enabled=false` 使用 HTTP；非回环监听应绑定专用内网 IP 并用防火墙限制来源。HTTP 不加密令牌或数据，也不会从 HTTPS 自动降级。
+
+Linux 目标机也可通过 [`scripts/install-agent.sh`](scripts/install-agent.sh) 安装、升级或卸载；Windows 和 Linux 管理端支持 SSH 安装及可选回填。SSH 安装的内置流程使用 HTTP；需要 HTTPS 时，直接使用脚本的 `--tls --keystore` 选项或手动启动 JAR。参见[安装与 SSH 部署](docs/deployment.md#5-linux-安装脚本与-ssh-部署)及[远端数据面配置](REMOTE-AGENT-DATA-PLANE.md)。
+
+管理请求通过 `Authorization: Bearer <Admin Token>` 鉴权，Agent 从 `storage.control.token-file`（可用 `agent.control-token-file` 覆盖）发现同机主服务。主服务未就绪时，通过鉴权的 `/agent/api/ping` 返回 `200` 和 `controlMode: "offline"`，依赖主服务的管理请求返回 `503`。Agent 不打开 SQLite；`/` 只返回 JSON 状态，不再提供内嵌管理网页。发现文件及其所在目录应由服务账户或受信任的系统管理员管理；请勿放在其他账户可写的目录。数据面可独立运行，启用后使用单独的 Data Token。
+
+### 5. 默认账号
 
 - 用户名：`admin`
 - 密码：`admin123`
@@ -126,23 +136,14 @@ ENV_FILE=dev mvn spring-boot:run
 
 ```text
 file-manager/
-├── config/                           # 外部 YAML 配置、SSL、日志配置
-├── data/                             # SQLite 数据文件
-├── docs/                             # 项目文档
-├── src/main/java/com/lan4jn/file/    # 后端代码
-│   ├── config/
-│   ├── controller/
-│   ├── dto/
-│   ├── entity/
-│   ├── model/
-│   ├── repository/
-│   ├── service/
-│   └── utils/
-├── src/main/resources/
-│   ├── static/                       # 前端静态资源
-│   ├── version-notes/                # 版本说明
-│   └── app-info.properties           # 前端版本号占位
-├── pom.xml
+├── storage-core/                     # 纯 Java 存储接口、RawFS 和直连票据
+├── server/                           # Spring Boot 后端、业务 Web、版本说明和回归测试
+├── agent/                            # 独立 Agent：控制面代理和数据面（默认 HTTPS）
+├── console-win/                      # Windows 原生 WinForms 存储控制台和端到端测试
+├── console-linux/                    # Linux CLI、TUI、GUI 存储控制台
+├── config/                           # 部署配置与 TLS 密钥库
+├── data/                             # 主服务 SQLite 与运行数据（不提交）
+├── pom.xml                           # Maven 聚合父工程
 └── README.md
 ```
 
@@ -152,10 +153,12 @@ file-manager/
 # 编译并打包
 mvn clean package
 
-# 运行测试
+# 运行 Java 和主服务前端回归
 mvn test
+node --test 'server/src/test/js/*.test.js'
+node server/src/test/browser/workspace-smoke.cjs
 
-# 跳过测试编译
+# 仅编译 Java 主源码
 mvn -DskipTests compile
 ```
 
@@ -163,7 +166,9 @@ mvn -DskipTests compile
 
 部署说明见：
 
-- [docs/deployment.md](/Users/mewcapoo/Project/file-manager/docs/deployment.md)
+- [部署指南](docs/deployment.md)
+- [Windows 管理端构建和双 JAR 联调](console-win/README.md)
+- [Linux 管理端离线构建和交叉编译](console-linux/README.md)
 
 其中包含：
 
@@ -183,7 +188,7 @@ mvn -DskipTests compile
 
 当前版本说明见：
 
-- [v1.6.md](/Users/mewcapoo/Project/file-manager/src/main/resources/version-notes/v1.6.md)
+- [v2.0-beta 版本说明](server/src/main/resources/version-notes/v2.0-beta.md)
 
 ## 许可证
 

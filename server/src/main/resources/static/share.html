@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-type="software" data-motion data-radius="soft">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件分享 · 文件管理器</title>
+    <meta name="page-type" content="software">
+    <meta name="site-kind" content="software">
+    <meta name="theme-color" content="#f7f7f5">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="文件分享">
+    <meta property="og:description" content="文件目录、上传下载与权限分享">
+    <meta property="og:image" content="./vendor/taste/login-single-build147.png">
+    <meta property="og:image:width" content="1440">
+    <meta property="og:image:height" content="1000">
+    <meta property="og:image:alt" content="文件管理器单栏账号登录页">
+    <meta name="twitter:card" content="summary_large_image">
+    <script>(function(){var t='light';try{if(localStorage.getItem('fm-theme')==='dark')t='dark';}catch(e){}var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('dark',t==='dark');r.style.colorScheme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0f1114':'#f7f7f5');})();</script>
+    <style>html[data-theme="light"],html[data-theme="light"] body{background-color:#f7f7f5;}html[data-theme="dark"],html[data-theme="dark"] body{background-color:#0f1114;}</style>
+    <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+    <meta name="description" content="验证并访问分享给你的文件与目录">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=build162">
+    <link rel="alternate icon" type="image/x-icon" href="./favicon.ico?v=build162">
+    <link rel="stylesheet" href="./css/tokens.css?v=build162">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: var(--font-sans);
+            color: var(--text-primary);
+            background: var(--surface-canvas);
+            padding: 32px 24px 64px;
+        }
+
+        .shell {
+            max-width: 960px;
+            margin: 0 auto;
+        }
+
+        .hero {
+            background: transparent;
+        }
+
+        .hero-head {
+            display: flex;
+            gap: 20px;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 28px;
+            line-height: 1.2;
+            font-weight: 500;
+            letter-spacing: -0.02em;
+        }
+
+        .meta,
+        .hint,
+        .error {
+            margin-top: 8px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .meta {
+            color: var(--text-secondary);
+        }
+
+        .hint {
+            color: var(--accent);
+        }
+
+        .error {
+            color: var(--danger);
+        }
+
+        .stats {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            padding: 4px 10px;
+            border-radius: var(--radius-xs);
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-panel);
+            color: var(--text-secondary);
+            font-size: 12px;
+            line-height: 16px;
+        }
+
+        .verify {
+            margin-top: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        input {
+            min-width: 220px;
+            flex: 1;
+            height: 40px;
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            padding: 8px 12px;
+            font-size: 14px;
+            background: var(--surface-panel);
+            color: var(--text-primary);
+        }
+
+        button {
+            height: 40px;
+            border: 1px solid var(--accent);
+            border-radius: var(--radius-md);
+            padding: 0 16px;
+            background: var(--accent);
+            color: var(--accent-ink);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        button.secondary {
+            background: var(--surface-panel);
+            border: 1px solid var(--border-default);
+            color: var(--text-primary);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .panel {
+            margin-top: 24px;
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+            background: var(--surface-panel);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .panel-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            background: var(--surface-rail);
+            flex-wrap: wrap;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .crumb {
+            margin-top: 4px;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .list {
+            padding: 0;
+        }
+
+        .item {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            gap: 16px;
+            align-items: center;
+            padding: 14px 20px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .item:first-child {
+            border-top: 0;
+        }
+
+        .item-main {
+            min-width: 0;
+        }
+
+        .item-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .item-sub {
+            margin-top: 4px;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .item-kind {
+            font-size: 12px;
+            color: var(--text-secondary);
+            background: var(--surface-raised);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xs);
+            padding: 4px 8px;
+        }
+
+        .item-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .task-action-btn {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border-radius: var(--radius-md);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            line-height: 1;
+        }
+
+        .task-action-btn--danger {
+            color: var(--danger);
+            border-color: var(--danger-border);
+        }
+
+        .empty {
+            padding: 40px 20px;
+            color: var(--text-muted);
+            text-align: center;
+            font-size: 14px;
+        }
+
+        @media (max-width: 700px) {
+            body {
+                padding: 20px 16px 48px;
+            }
+
+            h1 {
+                font-size: 22px;
+            }
+
+            .item {
+                grid-template-columns: 1fr;
+                padding: 14px 16px;
+            }
+
+            .item-actions {
+                justify-content: flex-start;
+            }
+        }
+
+        /* Public share layout only; colors follow the shared light/dark tokens. */
+        body.workspace-share .share-brand {
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            padding: var(--space-3) var(--space-4);
+            margin-bottom: var(--space-4);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+            background: var(--surface-panel);
+        }
+
+        .workspace-share .share-brand :is(.share-brand__left, .share-brand__right) {
+            gap: var(--space-2);
+            white-space: nowrap;
+        }
+
+        .workspace-share .share-brand .brand-mark {
+            padding: 0;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .share-brand .brand-mark-svg {
+            display: block;
+            flex: none;
+        }
+
+        .share-brand .brand-version {
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .workspace-share .hero-head > div {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .workspace-share :is(.meta, .hint, .error):empty {
+            margin: 0;
+        }
+
+        #verifyBlock {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            width: min(100%, 420px);
+            margin-inline: auto;
+            padding: var(--space-6);
+            gap: var(--space-2) var(--space-3);
+            background: var(--surface-panel);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .verify-heading,
+        #verifyBlock label {
+            grid-column: 1 / -1;
+        }
+
+        .verify-heading {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+            margin-bottom: var(--space-2);
+        }
+
+        #verifyHeading {
+            font-size: 18px;
+            line-height: 28px;
+            font-weight: 600;
+        }
+
+        .verify-lock {
+            flex: none;
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent-fg);
+        }
+
+        #password {
+            min-width: 0;
+            width: 100%;
+        }
+
+        .share-panel-copy {
+            min-width: 0;
+            flex: 1 1 140px;
+        }
+
+        .share-download-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        #downloadAllBtn {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .share-archive-format {
+            padding-inline: var(--space-1);
+            border: 1px solid currentColor;
+            border-radius: var(--radius-xs);
+            font-size: 12px;
+            line-height: 16px;
+        }
+
+        .workspace-share :is(.meta, .item-sub, .share-download-toggle) {
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 700px) {
+            body.workspace-share .item {
+                grid-template-columns: minmax(0, 1fr) auto;
+                align-items: center;
+                gap: var(--space-2);
+            }
+
+            .workspace-share .item-kind {
+                grid-area: 2 / 1;
+                justify-self: start;
+            }
+
+            body.workspace-share .item-actions {
+                grid-area: 1 / 2 / span 2;
+                justify-content: flex-end;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #verifyBlock {
+                grid-template-columns: minmax(0, 1fr);
+                padding: var(--space-4);
+            }
+
+            #verifyBtn,
+            #password,
+            .workspace-share .share-download-toolbar button,
+            .workspace-share .item-actions button {
+                min-height: 44px;
+            }
+
+            body.workspace-share .task-action-btn {
+                width: 44px;
+            }
+
+            body.workspace-share .share-download-toggle {
+                right: max(16px, env(safe-area-inset-right));
+                bottom: max(16px, env(safe-area-inset-bottom));
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="./vendor/taste/motion/motion.css">
+    <link rel="stylesheet" href="./css/workspace-theme.css?v=build162">
+</head>
+<body class="workspace-share">
+<a class="skip-link" href="#share-main">跳至分享内容</a>
+<main class="shell" id="share-main">
+    <div class="hero" data-enter>
+        <header class="share-brand">
+            <div class="share-brand__left">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg class="brand-mark-svg brand-icon" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+                        <rect width="32" height="32" rx="7" fill="#1d4ed8"/>
+                        <path d="m5 11 11-5 11 5-11 5z M5 16l11 5 11-5 M5 21l11 5 11-5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <span class="title-3">文件管理器 <span class="brand-version">· 2.0</span></span>
+            </div>
+            <div class="share-brand__right">
+                <button type="button" id="shareThemeToggle" class="theme-toggle-btn" aria-label="切换浅色或深色主题">
+                    <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
+                    </svg>
+                    <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                    </svg>
+                    <span id="shareThemeLabel">深色</span>
+                </button>
+                <a href="./">返回工作台</a>
+            </div>
+        </header>
+        <div class="hero-head">
+            <div>
+                <h1 id="title" data-enter-whole>正在加载分享内容</h1>
+                <div class="meta" id="meta"></div>
+                <div class="hint" id="hint"></div>
+                <div class="error" id="error" role="alert" aria-live="polite"></div>
+            </div>
+            <div class="stats">
+                <div class="badge" id="typeBadge">分享</div>
+                <div class="badge" id="countBadge">等待验证</div>
+            </div>
+        </div>
+
+        <section id="verifyBlock" class="verify hidden" aria-labelledby="verifyHeading">
+            <div class="verify-heading">
+                <span class="verify-lock" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="5" y="10" width="14" height="11" rx="2"/>
+                        <path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>
+                    </svg>
+                </span>
+                <h2 id="verifyHeading">验证提取码</h2>
+            </div>
+            <label for="password">提取码</label>
+            <input id="password" aria-label="提取码" autocomplete="off" type="text" placeholder="请输入提取码">
+            <button id="verifyBtn" type="button">验证并进入</button>
+        </section>
+
+        <div id="singleActions" class="verify hidden share-download-toolbar" role="group" aria-label="文件下载操作">
+            <button id="downloadBtn">下载文件</button>
+            <button id="refreshBtn" class="secondary">重新验证</button>
+        </div>
+
+        <div id="browserPanel" class="panel hidden">
+            <div class="panel-head">
+                <div class="share-panel-copy">
+                    <div class="panel-title">共享文件</div>
+                    <div class="crumb" id="crumb">根目录</div>
+                </div>
+                <div class="share-download-toolbar" role="group" aria-label="目录下载及导航">
+                    <button id="downloadAllBtn" type="button">打包下载 <span class="share-archive-format">ZIP</span></button>
+                    <button id="backBtn" class="secondary hidden">返回上级</button>
+                </div>
+            </div>
+            <div class="list" id="itemList"></div>
+            <div class="empty hidden" id="emptyState">当前目录没有内容</div>
+        </div>
+
+        <div id="shareDownloadCenter" class="panel hidden share-download-task-center">
+            <div class="panel-head">
+                <div class="share-panel-copy">
+                    <div class="panel-title">下载任务</div>
+                    <div class="crumb" id="shareDownloadSummary">暂无下载任务</div>
+                </div>
+                <div class="share-download-toolbar">
+                    <button id="shareDownloadMinimizeBtn" class="secondary">最小化</button>
+                </div>
+            </div>
+            <div class="list" id="shareDownloadTaskList"></div>
+        </div>
+    </div>
+</main>
+
+<button id="shareDownloadToggle" class="secondary hidden share-download-toggle" type="button">下载任务</button>
+
+<script src="./js/axios.min.js"></script>
+<script src="./js/theme-helpers.js?v=build162"></script>
+<script src="./js/context-path-helpers.js"></script>
+<script src="./js/download-manager.js"></script>
+<script src="./js/transfer-ui-helpers.js?v=build162"></script>
+<script>
+    (function () {
+        var themeApi = window.FileManagerTheme;
+        var themeBtn = document.getElementById('shareThemeToggle');
+        var themeLabel = document.getElementById('shareThemeLabel');
+        function renderThemeLabel(theme) {
+            if (themeLabel) {
+                themeLabel.textContent = theme === 'dark' ? '浅色' : '深色';
+            }
+            if (themeBtn) {
+                themeBtn.setAttribute('aria-label', theme === 'dark' ? '切换为浅色主题' : '切换为深色主题');
+            }
+        }
+        if (themeApi) {
+            var currentTheme = themeApi.initTheme(window, document);
+            renderThemeLabel(currentTheme);
+            if (themeBtn) {
+                themeBtn.addEventListener('click', function () {
+                    var storage = themeApi.getSafeStorage ? themeApi.getSafeStorage(window) : null;
+                    currentTheme = themeApi.toggleTheme(currentTheme, storage, document);
+                    renderThemeLabel(currentTheme);
+                });
+            }
+        }
+    })();
+</script>
+<script>
+    (function () {
+        var contextPathHelpers = window.ContextPathHelpers || {};
+        var contextPath = (window.__APP_CONTEXT_PATH__
+            || contextPathHelpers.inferContextPath(window.location.pathname, ['/share.html']));
+        window.__APP_CONTEXT_PATH__ = contextPath;
+        var joinContextPath = contextPathHelpers.joinContextPath || function (_, path) { return path; };
+        var apiPath = function (path) { return joinContextPath(contextPath, path); };
+        var params = new URLSearchParams(window.location.search);
+        var shareCode = params.get('shareCode') || params.get('code');
+        var password = params.get('password') || '';
+        var shareInfo = null;
+        var shareDisplayPath = '';
+        var currentPath = '';
+        var historyStack = [];
+        var downloadThresholdMB = 100;
+        var downloadHelpers = window.FileManagerDownloads || {};
+
+        var titleEl = document.getElementById('title');
+        var metaEl = document.getElementById('meta');
+        var hintEl = document.getElementById('hint');
+        var errorEl = document.getElementById('error');
+        var typeBadge = document.getElementById('typeBadge');
+        var countBadge = document.getElementById('countBadge');
+        var verifyBlock = document.getElementById('verifyBlock');
+        var passwordInput = document.getElementById('password');
+        var verifyBtn = document.getElementById('verifyBtn');
+        var singleActions = document.getElementById('singleActions');
+        var downloadBtn = document.getElementById('downloadBtn');
+        var refreshBtn = document.getElementById('refreshBtn');
+        var browserPanel = document.getElementById('browserPanel');
+        var crumbEl = document.getElementById('crumb');
+        var itemListEl = document.getElementById('itemList');
+        var emptyStateEl = document.getElementById('emptyState');
+        var downloadAllBtn = document.getElementById('downloadAllBtn');
+        var backBtn = document.getElementById('backBtn');
+        var shareDownloadCenter = document.getElementById('shareDownloadCenter');
+        var shareDownloadTaskList = document.getElementById('shareDownloadTaskList');
+        var shareDownloadSummary = document.getElementById('shareDownloadSummary');
+        var shareDownloadToggle = document.getElementById('shareDownloadToggle');
+        var shareDownloadMinimizeBtn = document.getElementById('shareDownloadMinimizeBtn');
+        var downloadTasks = [];
+        var downloadCenterMinimized = false;
+
+        if (!shareCode) {
+            renderError('分享码缺失');
+            return;
+        }
+
+        passwordInput.value = password;
+        bindEvents();
+        loadAccessInfo();
+
+        function bindEvents() {
+            verifyBtn.addEventListener('click', verifyShare);
+            refreshBtn.addEventListener('click', verifyShare);
+            backBtn.addEventListener('click', goBack);
+            shareDownloadMinimizeBtn.addEventListener('click', minimizeDownloadCenter);
+            shareDownloadToggle.addEventListener('click', restoreDownloadCenter);
+            downloadAllBtn.addEventListener('click', function () {
+                if (!shareInfo || !shareInfo.isFolder) {
+                    return;
+                }
+                startBatchShareDownload();
+            });
+            downloadBtn.addEventListener('click', function () {
+                if (!shareInfo || shareInfo.isFolder) {
+                    return;
+                }
+                startSingleShareDownload();
+            });
+            passwordInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    verifyShare();
+                }
+            });
+        }
+
+        function loadAccessInfo() {
+            axios.get(apiPath('/api/share/access-info'), { params: { shareCode: shareCode } })
+                .then(function (response) {
+                    if (response.data.code !== 200) {
+                        throw new Error(response.data.message || '加载分享失败');
+                    }
+                    shareInfo = response.data.data;
+                    shareDisplayPath = shareInfo.displayPath || '';
+                    downloadThresholdMB = Number(shareInfo.frontendDownloadThresholdMB || 100);
+                    renderMeta();
+                    if (shareInfo.hasPassword) {
+                        verifyBlock.classList.remove('hidden');
+                        hintEl.textContent = '该分享已设置提取码，验证后即可访问。';
+                        if (passwordInput.value) {
+                            verifyShare();
+                        }
+                    } else {
+                        verifyShare();
+                    }
+                })
+                .catch(function (error) {
+                    renderError(extractMessage(error));
+                });
+        }
+
+        function verifyShare() {
+            clearError();
+            var requestParams = { shareCode: shareCode };
+            if (passwordInput.value) {
+                requestParams.password = passwordInput.value;
+            }
+
+            axios.get(apiPath('/api/share/info'), { params: requestParams })
+                .then(function (response) {
+                    if (response.data.code !== 200) {
+                        throw new Error(response.data.message || '验证失败');
+                    }
+                    shareInfo = response.data.data;
+                    downloadThresholdMB = Number(shareInfo.frontendDownloadThresholdMB || downloadThresholdMB || 100);
+                    renderMeta();
+                    hintEl.textContent = shareInfo.isFolder
+                        ? '验证通过，可以像网盘一样浏览内容。'
+                        : '验证通过，可以直接下载文件。';
+                    if (shareInfo.hasPassword) {
+                        verifyBlock.classList.remove('hidden');
+                    }
+                    if (shareInfo.isFolder) {
+                        singleActions.classList.add('hidden');
+                        browserPanel.classList.remove('hidden');
+                        historyStack = [];
+                        loadItems('');
+                    } else {
+                        browserPanel.classList.add('hidden');
+                        singleActions.classList.remove('hidden');
+                    }
+                })
+                .catch(function (error) {
+                    singleActions.classList.add('hidden');
+                    browserPanel.classList.add('hidden');
+                    verifyBlock.classList.remove('hidden');
+                    renderError(extractMessage(error));
+                });
+        }
+
+        function loadItems(path) {
+            clearError();
+            axios.get(apiPath('/api/share/items'), {
+                params: {
+                    shareCode: shareCode,
+                    password: passwordInput.value,
+                    path: path || ''
+                }
+            }).then(function (response) {
+                if (response.data.code !== 200) {
+                    throw new Error(response.data.message || '加载列表失败');
+                }
+                currentPath = path || '';
+                renderItems(response.data.data || []);
+            }).catch(function (error) {
+                renderError(extractMessage(error));
+            });
+        }
+
+        function renderMeta() {
+            titleEl.textContent = shareInfo.fileName || '未命名分享';
+            metaEl.textContent = (shareInfo.isFolder ? '目录 / 批量分享' : '单文件分享') +
+                ' · 原始路径: ' + (shareDisplayPath || '/') +
+                ' · 过期时间: ' + (shareInfo.expireTime || '未知');
+            typeBadge.textContent = shareInfo.isFolder ? '浏览式分享' : '文件直链';
+        }
+
+        function renderItems(items) {
+            itemListEl.innerHTML = '';
+            countBadge.textContent = '共 ' + items.length + ' 项';
+            emptyStateEl.classList.toggle('hidden', items.length > 0);
+            crumbEl.textContent = currentPath
+                ? ('原始路径: ' + (shareDisplayPath || '/') + ' · 当前位置: ' + currentPath)
+                : ('原始路径: ' + (shareDisplayPath || '/'));
+            backBtn.classList.toggle('hidden', historyStack.length === 0);
+
+            items.forEach(function (item) {
+                var row = document.createElement('div');
+                row.className = 'item';
+
+                var main = document.createElement('div');
+                main.className = 'item-main';
+                var name = document.createElement('div');
+                name.className = 'item-name';
+                name.textContent = item.fileName;
+                var sub = document.createElement('div');
+                sub.className = 'item-sub';
+                var details = item.isFolder ? '目录' : formatSize(item.size || 0);
+                if (typeof item.uploadTime === 'string' && item.uploadTime) {
+                    details += ' · ' + item.uploadTime.replace('T', ' ');
+                }
+                sub.textContent = details;
+                main.appendChild(name);
+                main.appendChild(sub);
+
+                var kind = document.createElement('div');
+                kind.className = 'item-kind';
+                kind.textContent = item.isFolder ? '文件夹' : '文件';
+
+                var actions = document.createElement('div');
+                actions.className = 'item-actions';
+                var primaryBtn = document.createElement('button');
+                primaryBtn.textContent = item.isFolder ? '打开' : '下载';
+                primaryBtn.addEventListener('click', function () {
+                    if (item.isFolder) {
+                        historyStack.push({ path: currentPath, label: currentPath ? readableName(currentPath) : '根目录' });
+                        loadItems(item.objectName);
+                    } else {
+                        startSharedItemDownload(item);
+                    }
+                });
+                actions.appendChild(primaryBtn);
+
+                row.appendChild(main);
+                row.appendChild(kind);
+                row.appendChild(actions);
+                itemListEl.appendChild(row);
+            });
+        }
+
+        function goBack() {
+            if (historyStack.length === 0) {
+                return;
+            }
+            var previous = historyStack.pop();
+            loadItems(previous.path);
+        }
+
+        function buildUrl(base, query) {
+            var search = new URLSearchParams();
+            Object.keys(query).forEach(function (key) {
+                if (query[key]) {
+                    search.set(key, query[key]);
+                }
+            });
+            return base + '?' + search.toString();
+        }
+
+        function readableName(path) {
+            var normalized = path.endsWith('/') ? path.slice(0, -1) : path;
+            var index = normalized.lastIndexOf('/');
+            return index >= 0 ? normalized.slice(index + 1) : normalized;
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+            return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+        }
+
+        function renderError(message) {
+            errorEl.textContent = message;
+        }
+
+        function clearError() {
+            errorEl.textContent = '';
+        }
+
+        function extractMessage(error) {
+            return error && error.response && error.response.data
+                ? (error.response.data.message || '分享内容加载失败，请稍后重试')
+                : (error && error.message ? error.message : '分享内容加载失败，请稍后重试');
+        }
+
+        function openDownloadCenter() {
+            shareDownloadCenter.classList.remove('hidden');
+            shareDownloadToggle.classList.add('hidden');
+            downloadCenterMinimized = false;
+        }
+
+        function minimizeDownloadCenter() {
+            shareDownloadCenter.classList.add('hidden');
+            shareDownloadToggle.classList.remove('hidden');
+            downloadCenterMinimized = true;
+            renderDownloadTasks();
+        }
+
+        function restoreDownloadCenter() {
+            openDownloadCenter();
+            renderDownloadTasks();
+        }
+
+        function createDownloadTask(name, totalBytes) {
+            return {
+                id: 'share-download-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                name: name,
+                step: '准备中',
+                status: 'running',
+                progress: 0,
+                downloadedBytes: 0,
+                totalBytes: totalBytes || 0,
+                error: '',
+                type: 'single-file',
+                controller: null,
+                abortController: null,
+                retryHandler: null
+            };
+        }
+
+        function resolveArchiveTaskStep(task) {
+            if (task && task.status === 'COMPLETED') {
+                return downloadHelpers.BATCH_DOWNLOAD_STEPS ? downloadHelpers.BATCH_DOWNLOAD_STEPS[2] : '开始下载';
+            }
+            if (task && task.status === 'FAILED') {
+                return '归档失败';
+            }
+            if (task && task.status === 'EXPIRED') {
+                return '归档已过期';
+            }
+            if ((task && task.stage || '').toUpperCase() === 'QUEUED') {
+                return '排队中';
+            }
+            return downloadHelpers.BATCH_DOWNLOAD_STEPS ? downloadHelpers.BATCH_DOWNLOAD_STEPS[1] : '等待归档完成';
+        }
+
+        function resolveArchiveTaskProgress(task) {
+            if ((task && task.status || '').toUpperCase() === 'COMPLETED') {
+                return 98;
+            }
+            var total = Number(task && task.fileCountTotal || 0);
+            var processed = Number(task && task.fileCountProcessed || 0);
+            if (total > 0) {
+                return Math.max(5, Math.min(95, 5 + processed / total * 90));
+            }
+            return 10;
+        }
+
+        function createAbortablePollWait(abortController) {
+            return function (delayMs) {
+                return new Promise(function (resolve, reject) {
+                    if (abortController.signal.aborted) {
+                        reject(new Error('ARCHIVE_TASK_CANCELLED'));
+                        return;
+                    }
+                    var timer = setTimeout(function () {
+                        abortController.signal.removeEventListener('abort', onAbort);
+                        resolve();
+                    }, Math.max(0, Number(delayMs || 0)));
+                    var onAbort = function () {
+                        clearTimeout(timer);
+                        reject(new Error('ARCHIVE_TASK_CANCELLED'));
+                    };
+                    abortController.signal.addEventListener('abort', onAbort, { once: true });
+                });
+            };
+        }
+
+        function addDownloadTask(task) {
+            downloadTasks.unshift(task);
+            openDownloadCenter();
+            renderDownloadTasks();
+            return task;
+        }
+
+        function updateDownloadTask(taskId, patch) {
+            downloadTasks = downloadTasks.map(function (task) {
+                return task.id === taskId ? Object.assign({}, task, patch) : task;
+            });
+            renderDownloadTasks();
+        }
+
+        function getDownloadTask(taskId) {
+            return downloadTasks.find(function (task) {
+                return task.id === taskId;
+            }) || null;
+        }
+
+        function markCancelledDownloadTask(taskId) {
+            updateDownloadTask(taskId, {
+                status: 'cancelled',
+                step: '已取消',
+                error: ''
+            });
+        }
+
+        function markPausedDownloadTask(taskId) {
+            updateDownloadTask(taskId, {
+                status: 'paused',
+                step: '已暂停'
+            });
+        }
+
+        function createTaskActionButton(symbol, title, onClick, danger) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'secondary task-action-btn' + (danger ? ' task-action-btn--danger' : '');
+            button.title = title;
+            button.setAttribute('aria-label', title);
+            button.textContent = symbol;
+            button.addEventListener('click', onClick);
+            return button;
+        }
+
+        function renderDownloadTasks() {
+            shareDownloadTaskList.innerHTML = '';
+            var running = downloadTasks.filter(function (task) { return task.status === 'running'; }).length;
+            var failed = downloadTasks.filter(function (task) { return task.status === 'failed'; }).length;
+            shareDownloadSummary.textContent = running > 0 ? ('进行中 ' + running + ' 个') : (failed > 0 ? ('失败 ' + failed + ' 个') : '暂无进行中的下载');
+            shareDownloadToggle.textContent = '下载任务' + (running > 0 ? (' ' + running) : '') + (failed > 0 ? (' / 失败 ' + failed) : '');
+            if (downloadTasks.length === 0) {
+                var empty = document.createElement('div');
+                empty.className = 'empty';
+                empty.textContent = '暂无下载任务';
+                shareDownloadTaskList.appendChild(empty);
+                return;
+            }
+            downloadTasks.forEach(function (task) {
+                var row = document.createElement('div');
+                row.className = 'item';
+                var main = document.createElement('div');
+                main.className = 'item-main';
+                var name = document.createElement('div');
+                name.className = 'item-name';
+                name.textContent = task.name;
+                var sub = document.createElement('div');
+                sub.className = 'item-sub';
+                sub.textContent = task.step + ' · ' + Math.round(task.progress || 0) + '%'
+                    + (task.totalBytes ? (' · ' + formatSize(task.downloadedBytes || 0) + ' / ' + formatSize(task.totalBytes)) : '')
+                    + (task.error ? (' · ' + task.error) : '');
+                main.appendChild(name);
+                main.appendChild(sub);
+                var kind = document.createElement('div');
+                kind.className = 'item-kind';
+                kind.textContent = task.status === 'failed' ? '失败' : (task.status === 'completed' ? '完成' : (task.status === 'paused' ? '已暂停' : (task.status === 'cancelled' ? '已取消' : '下载中')));
+                var actions = document.createElement('div');
+                actions.className = 'item-actions';
+                if (task.type === 'single-file' && task.status === 'running') {
+                    actions.appendChild(createTaskActionButton('⏸', '暂停下载', function () {
+                        pauseDownloadTask(task.id);
+                    }, false));
+                }
+                if (task.type === 'single-file' && task.status === 'paused') {
+                    actions.appendChild(createTaskActionButton('▶', '继续下载', function () {
+                        resumeDownloadTask(task.id);
+                    }, false));
+                }
+                if (task.status === 'running' || task.status === 'paused') {
+                    actions.appendChild(createTaskActionButton('✕', '取消下载', function () {
+                        cancelDownloadTask(task.id);
+                    }, true));
+                }
+                if (task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled') {
+                    actions.appendChild(createTaskActionButton('↻', '重新下载', function () {
+                        retryDownloadTask(task.id);
+                    }, false));
+                }
+                row.appendChild(main);
+                row.appendChild(kind);
+                row.appendChild(actions);
+                shareDownloadTaskList.appendChild(row);
+            });
+        }
+
+        function authorizedHeaders() {
+            var token = '';
+            try {
+                token = (window.localStorage && window.localStorage.getItem('token')) || '';
+            } catch (e) {
+                token = '';
+            }
+            return token ? { Authorization: 'Bearer ' + token } : {};
+        }
+
+        function startSingleShareDownload(existingTaskId) {
+            axios.get(apiPath('/api/share/file'), {
+                params: {
+                    shareCode: shareCode,
+                    password: passwordInput.value
+                }
+            }).then(function (response) {
+                if (response.data.code !== 200) {
+                    throw new Error(response.data.message || '读取分享文件信息失败');
+                }
+                var file = response.data.data || {};
+                return axios.post(apiPath('/api/transfer/download/session'), {
+                    scene: 'SHARE_FILE',
+                    shareCode: shareCode,
+                    password: passwordInput.value
+                }).then(function (sessionResponse) {
+                    return window.TransferUiHelpers.runSingleFileDownload(sessionResponse.data.data || sessionResponse.data, function (url) {
+                        window.location.href = url;
+                    });
+                });
+            }).catch(function (error) {
+                renderError(extractMessage(error));
+            });
+        }
+
+        function startSharedItemDownload(item, existingTaskId) {
+            axios.post(apiPath('/api/transfer/download/session'), {
+                scene: 'SHARE_ITEM',
+                shareCode: shareCode,
+                password: passwordInput.value,
+                objectName: item.objectName
+            }).then(function (sessionResponse) {
+                return window.TransferUiHelpers.runSingleFileDownload(sessionResponse.data.data || sessionResponse.data, function (url) {
+                    window.location.href = url;
+                });
+            }).catch(function (error) {
+                renderError(extractMessage(error));
+            });
+        }
+
+        function startBatchShareDownload(existingTaskId) {
+            var taskId = existingTaskId || addDownloadTask(createDownloadTask((shareInfo.fileName || '分享内容') + '.zip', 0)).id;
+            var abortController = new AbortController();
+            updateDownloadTask(taskId, {
+                type: 'batch-download',
+                name: (shareInfo.fileName || '分享内容') + '.zip',
+                step: downloadHelpers.BATCH_DOWNLOAD_STEPS ? downloadHelpers.BATCH_DOWNLOAD_STEPS[0] : '创建归档任务',
+                status: 'running',
+                progress: 0,
+                downloadedBytes: 0,
+                totalBytes: 0,
+                error: '',
+                controller: null,
+                abortController: abortController,
+                retryHandler: function () {
+                    startBatchShareDownload(taskId);
+                }
+            });
+            if (!downloadHelpers.runArchiveTaskDownload) {
+                updateDownloadTask(taskId, { status: 'failed', error: '当前版本不支持归档任务下载' });
+                return;
+            }
+            downloadHelpers.runArchiveTaskDownload({
+                payload: {
+                    scene: 'SHARE',
+                    taskType: 'FOLDER',
+                    shareCode: shareCode,
+                    password: passwordInput.value
+                },
+                createTaskRequest: function (payload) {
+                    return axios.post(apiPath('/api/transfer/archive-tasks'), payload);
+                },
+                getTaskRequest: function (taskId) {
+                    return axios.get(apiPath('/api/transfer/archive-tasks/' + taskId), {
+                        params: {
+                            shareCode: shareCode,
+                            password: passwordInput.value
+                        }
+                    });
+                },
+                onUpdate: function (task) {
+                    updateDownloadTask(taskId, {
+                        step: resolveArchiveTaskStep(task),
+                        progress: resolveArchiveTaskProgress(task),
+                        downloadedBytes: Number(task && task.bytesWritten || 0),
+                        totalBytes: Number(task && task.bytesWritten || 0)
+                    });
+                },
+                wait: createAbortablePollWait(abortController),
+                openDownload: function (url) {
+                    return window.TransferUiHelpers.runArchiveDownload(
+                        url,
+                        (shareInfo.fileName || '分享内容') + '.zip',
+                        window.TransferUiHelpers.createNativeDownload
+                    );
+                }
+            }).then(function (result) {
+                updateDownloadTask(taskId, {
+                    status: 'completed',
+                    step: '保存完成',
+                    progress: 100,
+                    downloadedBytes: Number(result && result.task && result.task.bytesWritten || 0),
+                    totalBytes: Number(result && result.task && result.task.bytesWritten || 0)
+                });
+            }).catch(function (error) {
+                if (
+                    abortController.signal.aborted
+                    || error.code === 'ERR_CANCELED'
+                    || error.name === 'CanceledError'
+                    || error.message === 'ARCHIVE_TASK_CANCELLED'
+                ) {
+                    markCancelledDownloadTask(taskId);
+                    return;
+                }
+                updateDownloadTask(taskId, { status: 'failed', error: extractMessage(error) });
+            });
+        }
+
+        function pauseDownloadTask(taskId) {
+            var task = getDownloadTask(taskId);
+            if (!task || task.status !== 'running' || !task.controller || typeof task.controller.pause !== 'function') {
+                return;
+            }
+            task.controller.pause();
+            markPausedDownloadTask(taskId);
+        }
+
+        function resumeDownloadTask(taskId) {
+            var task = getDownloadTask(taskId);
+            if (!task || task.status !== 'paused' || !task.controller || typeof task.controller.resume !== 'function') {
+                return;
+            }
+            updateDownloadTask(taskId, {
+                status: 'running',
+                step: '正在下载大文件',
+                error: ''
+            });
+            task.controller.resume().then(function () {
+                var state = task.controller.getState();
+                if (state.status === 'paused') {
+                    markPausedDownloadTask(taskId);
+                    return;
+                }
+                if (state.status === 'cancelled') {
+                    markCancelledDownloadTask(taskId);
+                    return;
+                }
+                updateDownloadTask(taskId, {
+                    status: 'completed',
+                    step: '保存完成',
+                    progress: 100,
+                    downloadedBytes: task.totalBytes || state.totalBytes || 0
+                });
+            }).catch(function (error) {
+                updateDownloadTask(taskId, { status: 'failed', error: extractMessage(error) });
+            });
+        }
+
+        function cancelDownloadTask(taskId) {
+            var task = getDownloadTask(taskId);
+            if (!task || (task.status !== 'running' && task.status !== 'paused')) {
+                return;
+            }
+            if (task.controller && typeof task.controller.cancel === 'function') {
+                task.controller.cancel();
+                markCancelledDownloadTask(taskId);
+                return;
+            }
+            if (task.abortController) {
+                task.abortController.abort();
+                markCancelledDownloadTask(taskId);
+            }
+        }
+
+        function retryDownloadTask(taskId) {
+            var task = getDownloadTask(taskId);
+            if (task && typeof task.retryHandler === 'function') {
+                task.retryHandler();
+            }
+        }
+    })();
+</script>
+<script type="module" src="./js/workspace-motion.js?v=build162"></script>
+</body>
+</html>

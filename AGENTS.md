@@ -1,21 +1,27 @@
 # Repository Guidelines（仓库指南）
 
-本指南面向贡献者，说明如何在基于 Spring Boot 2.7 / Java 8 的文件管理服务上开发。请保持修改小步快跑、可测试、可回溯。
+本指南面向贡献者，说明如何在基于 Spring Boot 3.2.5 / Java 17 的文件管理服务上开发。请保持修改小步快跑、可测试、可回溯。
 
 ## 项目结构与模块
-- `src/main/java/com/poss/file/`：核心代码。子包：`controller`（REST 接口）、`service`（业务逻辑）、`repository`（JPA 数据访问）、`config`（安全、MinIO、Web、数据初始化）、`entity/model/dto/utils/common`（领域对象、DTO、工具、统一 `Result`、异常处理）。
-- `src/main/resources/`：`application.yml`、静态资源、Spring 元数据。
-- 根目录 `config/`：外部环境配置（`application-dev.yml`、`application-prod.yml`），运行时通过 `ENV_FILE` 选择。
-- 运行产物：`data/`（SQLite `file-manager.db`）、`logs/`（Log4j2 输出）、`target/`（构建结果）。`share/` 为前端压缩包，非必要勿改。
+- `storage-core/src/main/java/`：纯 Java 共享存储接口、RawFS、直连票据与私有文件工具。禁止依赖 Spring、SQLite、Tomcat、MinIO 或其他服务器组件。
+- `server/src/main/java/com/lan4jn/file/`：Spring Boot 业务后端及本机控制面（`control`）。`server/src/main/resources/` 保留业务 Web `static/`、版本说明 `version-notes/` 和构建生成的版本信息。
+- `agent/src/main/java/com/lan4jn/file/agent/`：独立 Agent 的在线控制面代理、数据面和轻量配置，不包含数据库、业务 Web 或网页资源。
+- 根目录 `config/`：外部基础配置 `application.yml` 及环境配置 `application-<env>.yml`，运行时通过 `ENV_FILE` 选择环境。Agent 也可从同目录读取 `agent.yml`。
+- `console-win/`：Windows 原生 WinForms 存储控制台及测试。
+- `console-linux/`：Linux 存储控制台（CLI、TUI、GUI）及测试。
+- 运行产物：`data/`（默认 SQLite `file-manager.db`）、`logs/`（Log4j2 输出），构建产物在各模块的 `target/`。`share/` 为前端压缩包，非必要勿改。
 
 ## 构建、运行与测试
-- `mvn clean package`：编译并生成 `target/file-manager-1.9-build149.jar`。
-- `mvn spring-boot:run`：本地启动，默认读 `src/main/resources/application.yml`；设置 `ENV_FILE=dev|prod` 可切到 `/config/application-<env>.yml`。
-- `java -jar target/file-manager-1.9-build149.jar`：运行打包产物，需预先配置 MinIO 凭据。
-- `mvn test`：运行单元/集成测试（JUnit5，`spring-boot-starter-test`）。
+- `mvn clean package`：生成 `server/target/file-manager-server-2.0-beta-build162.jar` 和 `agent/target/file-manager-agent-2.0-beta-build162.jar`。
+- 在部署工作目录执行 `java -jar <Server JAR 路径>` 启动主服务；可设置 `ENV_FILE=dev|prod`。请先准备外部配置和 TLS 密钥库，只有使用 MinIO 的部署需要相应凭据。
+- 在部署工作目录执行 `java -jar <Agent JAR 路径>` 启动独立 Agent（兼容参数 `--mode=agent`），默认监听 `https://127.0.0.1:19091/`。管理 API 依赖同机主服务，不能对外暴露本机控制端口。
+- Linux 主机可用 [`scripts/install-agent.sh`](scripts/install-agent.sh) 安装、升级、卸载；Windows 和 Linux 管理端均支持 SSH 安装与可选回填。脚本的 HTTP 安装不等于 JAR 的默认监听配置；非回环 HTTP 仅限显式配置的隔离可信内网，部署时请限制监听地址与访问来源。详见[部署指南](docs/deployment.md#5-linux-安装脚本与-ssh-部署)。
+- `mvn test`：运行 Java 单元／集成测试（JUnit 5）；`node --test 'server/src/test/js/*.test.js'`：运行前端回归；`node server/src/test/browser/workspace-smoke.cjs`：运行 Chrome 烟测。
+- Linux 控制台：进入 `console-linux/`，使用 Go 1.26，设置 `GOPROXY=off` 和 `CGO_ENABLED=0` 后运行 `go vet ./...`、`go test ./...`。按 [Linux 控制台说明](console-linux/README.md) 交叉构建 `console-linux/dist/fmctl-linux-amd64` 和 `console-linux/dist/fmctl-linux-arm64`。
+- Windows 控制台：`dotnet build console-win/FileManagerStorageConsole.sln -c Release`，再运行 `console-win/tests/FileManagerStorageConsole.Tests/bin/Release/net48/FileManagerStorageConsole.Tests.exe`。完成 Maven 打包后，在 PowerShell 7 中运行 `console-win/tests/Invoke-AgentE2E.ps1` 和 `console-win/tests/Invoke-DistributedFailoverE2E.ps1`，以隔离目录启动独立 Server、Agent JAR。
 
 ## 代码风格与命名
-- Java 8，4 空格缩进，UTF-8。优先构造器注入（如 `FileService`），避免字段注入。
+- Java 17，4 空格缩进，UTF-8。优先构造器注入（如 `FileService`），避免字段注入。
 - 控制器统一返回 `Result`；接口保持资源化命名（如 `/api/files`、`/api/shares`）。
 - 日志使用 Log4j2 参数化写法：`log.info("Uploaded {}", key)`；避免通配符导入。
 - 类名 PascalCase，方法/字段 camelCase，常量 UPPER_SNAKE；DTO、实体各归其包，请显式声明请求/响应字段。
@@ -31,11 +37,11 @@
 - PR 需说明变更摘要、执行的测试命令、配置/DB 影响（ENV_FILE 或 schema 变更）、API 或权限改动；前端改动附截图并关联 Issue。
 
 ## 安全与配置提示
-- 禁止提交真实 MinIO Key、JWT Secret。环境值放 `/config` 并用 `ENV_FILE` 读取；生产密钥由部署环境注入。
+- 禁止提交真实 MinIO 密钥、JWT Secret、Agent Token 或本机控制面发现文件。生产密钥由部署环境或受权限保护的文件提供。
 - 默认管理员账户 `admin/admin123`，首次运行后请立即修改。
-- `file-manager.db` 与日志位于仓库根目录，可写但勿提交；做破坏性 schema 变更前备份数据库。
+- 默认 SQLite 文件位于工作目录的 `data/file-manager.db`；日志写入运行目录的 `logs/`，均勿提交。做破坏性 Schema 变更前备份数据库。
 
 ## 版本号维护（强制）
 - 每批包含代码改动的交付，必须以当前工作树版本为起点，将 build 号递增 1；同一批修改不按文件或测试重跑重复递增。
-- 发布版本按用户要求维护；当前发布版本为 1.9，完整版本格式为 1.9-build<N>。
-- 同步更新 pom.xml、对应版本说明和版本回归测试；保留历史版本说明，检查运行文档与构建产物版本一致。
+- 发布版本按用户要求维护；当前发布版本为 `2.0-beta-build162`，完整版本格式为 `2.0-beta-build<N>`。
+- 同步更新 `pom.xml`、Windows 应用 `csproj`、对应版本说明、`index.html` / `share.html` 缓存参数及版本回归测试；保留历史版本说明，检查运行文档与构建产物版本一致。

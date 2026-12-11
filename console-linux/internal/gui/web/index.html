@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-ready="false">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>文件管理器 存储控制台</title>
+  <link rel="icon" href="icons.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="console.css">
+  <script src="console.js" defer></script>
+  <script src="dialogs.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">跳到工作区</a>
+  <main class="window">
+    <header class="titlebar">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#app"></use></svg>
+      <strong>文件管理器 存储控制台<span id="caption"></span></strong>
+      <span class="title-suffix">控制台版本 {{.}}</span>
+    </header>
+    <nav id="menubar" aria-label="主菜单"></nav>
+    <div id="toolbar" class="toolbar" role="toolbar" aria-label="常用命令">
+      <div id="quick-actions" class="tool-group"></div>
+      <div class="tool-summary"><span id="quick-mode"></span><span id="quick-health"></span></div>
+      <button id="theme-toggle" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="icons.svg#theme"></use></svg><span>主题</span></button>
+    </div>
+    <div class="split">
+      <aside class="sidebar" aria-label="主机节点与连接属性">
+        <header class="sidehead"><strong>主机节点 (<span id="hostcount">00</span>)</strong><div id="hosttools" class="tool-group"></div></header>
+        <nav id="hosts" aria-label="主机对象树"></nav>
+        <h2 class="subhead">连接属性</h2>
+        <dl id="connection" class="connection"></dl>
+      </aside>
+      <div id="splitter" role="separator" aria-label="调整导航宽度" aria-orientation="vertical" aria-valuemin="188" aria-valuemax="320" aria-valuenow="240" tabindex="0"></div>
+      <section class="workspace" id="workspace" tabindex="-1" aria-label="存储管理工作区">
+        <div class="props">
+          <div class="node-line"><button id="props-toggle" class="twist" type="button" aria-label="折叠或展开节点属性" aria-controls="node-extra tls-line" aria-expanded="true">▾</button><span id="node-label">主机 <b>—</b></span><span id="node-extra" class="node-extra"></span><span id="node-state" class="node-state" data-state="idle">未连接</span></div>
+          <div id="tls-line" class="cert"><label id="transport-label" for="fingerprint">TLS SHA-256</label><input id="fingerprint" class="mono" readonly value="未固定指纹"><div id="tls-actions" class="tool-group"></div></div>
+        </div>
+        <div id="connection-error" class="notice" role="alert" hidden></div>
+        <div id="tabs" class="tabs" role="tablist" aria-label="管理视图">
+          <button type="button" id="tab-datasources" role="tab" aria-controls="panel-datasources" aria-selected="true"><svg class="icon tone-teal" aria-hidden="true"><use href="icons.svg#database"></use></svg><span>数据源管理</span></button>
+          <button type="button" id="tab-zones" role="tab" aria-controls="panel-zones" aria-selected="false" tabindex="-1"><svg class="icon tone-amber" aria-hidden="true"><use href="icons.svg#folder"></use></svg><span>文件区管理</span></button>
+          <button type="button" id="tab-replicas" role="tab" aria-controls="panel-replicas" aria-selected="false" tabindex="-1"><svg class="icon tone-teal" aria-hidden="true"><use href="icons.svg#shield"></use></svg><span>副本与容灾</span></button>
+        </div>
+        <section id="panel-datasources" class="tabpanel" role="tabpanel" aria-labelledby="tab-datasources">
+          <div id="actions-datasources" class="actions" role="toolbar" aria-label="数据源命令"></div>
+          <div class="gridwrap"><table class="grid" aria-label="数据源"><colgroup><col class="row-num"><col class="ds-name"><col class="ds-type"><col class="ds-state"><col class="ds-mode"><col class="ds-health"><col class="ds-space"><col></colgroup><thead id="datasource-head"></thead><tbody id="datasource-rows"></tbody></table></div>
+          <div id="detail-datasources" class="detail"></div>
+        </section>
+        <section id="panel-zones" class="tabpanel" role="tabpanel" aria-labelledby="tab-zones" hidden>
+          <div id="actions-zones" class="actions" role="toolbar" aria-label="文件区命令"><select id="zone-filter" aria-label="按数据源筛选"></select><div id="zone-buttons" class="tool-group"></div></div>
+          <div class="gridwrap"><table class="grid" aria-label="文件区"><colgroup><col class="row-num"><col><col><col class="zone-mode"><col class="zone-state"><col class="zone-count"><col class="zone-size"><col class="zone-time"></colgroup><thead id="zone-head"></thead><tbody id="zone-rows"></tbody></table></div>
+          <div id="detail-zones" class="detail"></div>
+        </section>
+        <section id="panel-replicas" class="tabpanel" role="tabpanel" aria-labelledby="tab-replicas" hidden>
+          <div id="actions-replicas" class="actions" role="toolbar" aria-label="副本与容灾命令"></div>
+          <div class="gridwrap"><table class="grid" aria-label="文件区副本总览"><colgroup><col class="row-num"><col><col><col class="zone-mode"><col class="zone-state"><col class="zone-size"><col class="zone-time"></colgroup><thead id="replica-head"></thead><tbody id="replica-rows"></tbody></table></div>
+          <div id="detail-replicas" class="detail"></div>
+        </section>
+      </section>
+    </div>
+    <footer class="statusbar"><span id="status-url" class="mono">无节点</span><span id="status-mode">未连接</span><span id="status-replica">副本 — · 待处理 — · 死信 —</span><span id="status-message" role="status">正在读取主机档案…</span><span class="grip" aria-hidden="true"></span></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+  <dialog id="submodal" aria-labelledby="subdialog-title"></dialog>
+  <noscript>此管理控制台需要 JavaScript。</noscript>
+</body>
+</html>

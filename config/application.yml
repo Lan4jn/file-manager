@@ -37,10 +37,94 @@ spring:
     driver-class-name: org.sqlite.JDBC
     url: jdbc:sqlite:./data/file-manager.db
   jpa:
-    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    database-platform: com.lan4jn.file.config.StorageSqliteDialect
     hibernate:
       ddl-auto: update
     show-sql: false
+
+# 独立存储 Agent：运行 file-manager-agent-2.0-beta-build162.jar（旧参数 --mode=agent 可省略）。
+# 以下为默认值示例，取消注释可覆盖，也可单独放在 config/agent.yml 中。
+# Agent 不打开业务数据库、不提供网页；主服务不可用时存储管理 API 返回 503。
+# Agent 默认限制 128 个并发连接（需要 JDK 支持）；只开启控制面时，请求限时 20 秒、响应限时 330 秒。
+# 开启数据面时，请求和响应各限时 3600 秒，可在 -jar 前用 -Djdk.httpserver.maxConnections、
+# -Dsun.net.httpserver.maxReqTime 和 -Dsun.net.httpserver.maxRspTime 按大文件传输需求覆盖。
+# agent:
+#   bind: 127.0.0.1
+#   port: 19091   # 0 = 由操作系统分配端口
+#   ssl:
+#     enabled: true  # 默认启用 TLS；仅在隔离可信内网可显式设为 false 使用明文 HTTP
+#     # 默认沿用 server.ssl 的密钥库、密码和类型。远程部署请使用自己的证书与密码。
+#     # key-store: file:./config/ssl/keystore.p12
+#     # key-store-password: ${FILE_MANAGER_AGENT_KEYSTORE_PASSWORD}
+#     # key-store-type: PKCS12
+#     # key-alias: file-manager  # 自定义密钥库有多个私钥时指定别名
+#   # CLI 优先，其次 FILE_MANAGER_AGENT_TOKEN、YAML 中的 agent.token，最后读取下列文件。
+#   # 自配令牌需至少 32 个无空白的可见 ASCII 字符，建议使用 32 个随机字节编码。
+#   # token: ${FILE_MANAGER_AGENT_TOKEN:}
+#   # 文件不存在时自动生成；目录及其上级目录应仅允许可信账户修改，不要提交令牌文件。
+#   token-file: ./data/agent.token
+#   # 默认沿用 storage.control.token-file；不可与 agent.token-file 指向同一文件。
+#   control-token-file: ./data/local-control.token
+#   data:
+#     enabled: false  # 仅在作为远端存储节点时显式启用
+#     # 必须为独立的绝对目录；使用单写入进程，勿在目录内存放数据库、证书或令牌文件。
+#     # root-dir: /srv/file-manager/agent-storage
+#     read-only: false
+#     min-free-space-bytes: 536870912
+#     trash-retention-days: 7
+#     # 代理和内网脚本用 Data Token。独立于 Admin Token；环境变量优先，缺省生成 32 个随机字节。
+#     # token: ${FILE_MANAGER_AGENT_DATA_TOKEN:}
+#     token-file: ./data/agent-data.token  # 应存放在受保护的目录，文件仅服务账户可读写
+#     # 浏览器只取得绑定单个对象的短效票据；配置主服务页面的精确 Origin（含非默认端口）。
+#     # 示例：["https://files.example.org:19080"]；不允许通配符。
+#     cors-allowed-origins: []
+
+storage:
+  replication:
+    enabled: true
+    worker-poll-interval-ms: 5000
+    worker-concurrency: 4
+    multipart-threshold-bytes: 67108864
+    multipart-part-size-bytes: 10485760
+    circuit-failure-threshold: 3
+    circuit-open-duration-ms: 30000
+    reconcile-interval-ms: 3600000
+  # 本机 Agent 专用 HTTP 控制面；与业务 Web 监听器分离，不要通过反向代理对外暴露。
+  control:
+    enabled: true
+    # 仅接受 IPv4 回环地址；任何其他值都会拒绝启动。
+    host: 127.0.0.1
+    # 0 表示由操作系统分配端口，适合测试或多实例部署。
+    port: 19081
+    # 关闭 storage.routing.enabled 后，仅 ping / health 可用；不会将直连桶视为纳管文件区。
+    # JSON 包含实际端口、进程 PID 与临时令牌（X-Local-Control-Token），仅服务用户可访问。
+    # 发现文件所在目录及其上级目录应只允许可信账户修改。同机 Agent 应以同一用户运行。
+    # 多实例须使用不同文件；停机删除令牌，旁边不含凭据的 .lock 文件保留以便下次启动。
+    token-file: ./data/local-control.token
+  # 存储引擎类型: minio（默认，向下兼容） | local（本地/NAS 分块加密存储）
+  type: minio
+  # 未设置时沿用 minio.default-bucket（缺省 file-manager）。
+  # default-bucket: file-manager
+  local:
+    # 分块数据和暂存文件必须在同一支持原子移动的文件系统中。
+    root-dir: ./data/storage
+    # 写入前的最低可用空间，默认 512 MiB；设为 0 可关闭检查。
+    min-free-space-bytes: 536870912
+    # 每个 AES-GCM 块的明文大小，允许 65536 至 4194304 字节。
+    chunk-size-bytes: 1048576
+    # 回收站中的文件保留天数；后台每小时检查到期记录和孤儿暂存文件。
+    trash-retention-days: 7
+    gc-interval-ms: 3600000
+    encryption:
+      enabled: true
+      # 轮换时用新的 ID 写入，并保留旧 ID 对应的密钥以读取历史对象。
+      active-key-id: v1
+      # 仅配置 Base64 编码的 32 字节密钥。不要将实际密钥提交到仓库。
+      # 可通过 master-key-file、key-ring 或环境变量 FILE_MANAGER_STORAGE_MASTER_KEY 提供。
+      # master-key-file: ./config/storage-master.key
+      # key-ring:
+      #   v1: <Base64 编码的 32 字节密钥>
+      # master-key: <Base64 编码的 32 字节密钥>
 
 minio:
   endpoint: http://127.0.0.1:9000
@@ -52,6 +136,12 @@ minio:
     connect-timeout-ms: 30000
     write-timeout-ms: 300000
     read-timeout-ms: 300000
+
+transfer:
+  archive:
+    # 物理清理过期和孤儿归档 ZIP 的间隔（毫秒，默认 10 分钟）。
+    # 归档目录须专用且仅应用可写，不要存放业务文件或使用符号链接。
+    cleanup-interval-ms: 600000
 
 jwt:
   # 生产环境务必替换为足够强的 JWT 密钥
@@ -68,6 +158,23 @@ app:
     http-port: 18080
   datasource-mirror:
     enabled: false
+  storage-migration:
+    # 一次性运维任务，仅在使用加密 Local 存储时按需启用；对账完成后请关闭。
+    enabled: false
+    # 仅迁移任务不建桶、不写对象；Local 正常启动仍会初始化存储目录和默认桶。
+    # 干跑统计待迁移对象和字节。
+    dry-run: true
+    # 按相同对象键和大小跳过；关闭后会覆盖已有对象。修复时请按桶定向重跑。
+    skip-existing: true
+    # 写入后校验目标元数据，并回读解密内容校验 SHA-256。
+    verify-after-copy: true
+    # 源桶白名单；空列表迁移所有源桶。正式运行时请暂停源、目标的业务写入。
+    include-buckets: []
+    source-minio:
+      # 迁移专用源端配置，不使用当前应用的 MinIO 配置。勿提交真实凭据。
+      endpoint: ${FILE_MANAGER_MIGRATION_MINIO_ENDPOINT:}
+      access-key: ${FILE_MANAGER_MIGRATION_MINIO_ACCESS_KEY:}
+      secret-key: ${FILE_MANAGER_MIGRATION_MINIO_SECRET_KEY:}
 
 logging:
   level:

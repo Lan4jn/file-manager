@@ -1,7 +1,12 @@
 /target/
+/storage-core/target/
+/server/target/
+/agent/target/
+/console-linux/dist/
 /data/
 /share/
 /logs/
+/server/logs/
 /config/*
 !/config/application-dm.yml
 !/config/application-multi.yml
@@ -9,7 +14,7 @@
 /.claude/
 /.idea/
 /.DS_Store/
-/src/main/resources/ssl/
+/server/src/main/resources/ssl/
 /.m2/
 /.vscode/
 /doc/
