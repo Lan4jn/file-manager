@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class AppInfoServiceTest {
 
-    private static final String CURRENT_BUILD = "build152";
+    private static final String CURRENT_BUILD = "build154";
 
     private final AppInfoService appInfoService = new AppInfoService();
 

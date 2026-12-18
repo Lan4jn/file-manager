@@ -59,7 +59,7 @@ test('更多控制导航与次要动作，真实命令只绑定一次', () => {
 test('窄屏文件行在同一行卡保留名称、元数据和操作', () => {
     assert.ok(/class="[^"\n]*blueprint-file-table/.test(files), '缺少独立文件列表布局');
     assert.match(css, /grid-template-areas:\s*"select name ops"\s*"\. size ops"\s*"\. date ops"/);
-    assert.match(html, /tokens\.css\?v=build152[\s\S]*workspace-theme\.css\?v=build152[\s\S]*workspace-blueprint-layout\.css\?v=build152/);
+    assert.match(html, /tokens\.css\?v=build154[\s\S]*workspace-theme\.css\?v=build154[\s\S]*workspace-blueprint-layout\.css\?v=build154/);
 });
 
 test('更多从工具栏外收到 Escape、点击后关闭，离开文件页后解绑', () => {

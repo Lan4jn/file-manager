@@ -176,6 +176,103 @@ for (const status of [401, 403, 410]) {
     });
 }
 
+test('HTTP 200 JSON 下载会话过期后自动换签并从已写偏移续传', async () => {
+    const { state, fileHandle } = disk();
+    const { calls, fetchImpl } = recordFetch([
+        streamed('bytes 0-3/4', [bytes(1, 2), new Error('读取中断')]),
+        new Response(JSON.stringify({ code: 400, message: '下载会话不存在或已过期' }), {
+            headers: { 'Content-Type': 'Application/JSON; charset=utf-8' }
+        }),
+        streamed('bytes 2-3/4', [bytes(3, 4)])
+    ]);
+    const controller = downloader(fileHandle, 4, fetchImpl, { async refreshUrl() { return '/refreshed'; } });
+    await controller.start();
+    assert.deepEqual(requested(calls), [['/original', 'bytes=0-3'], ['/original', 'bytes=2-3'], ['/refreshed', 'bytes=2-3']]);
+    assert.deepEqual(written(state), [1, 2, 3, 4]);
+    assert.equal(state.closed, 1);
+});
+
+test('HTTP 200 JSON 存储临时故障遵循退避延迟并重试成功', { timeout: 2000 }, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { state, fileHandle } = disk();
+    const { calls, fetchImpl } = recordFetch([
+        Response.json({ code: 500, message: '存储读取临时失败' }),
+        streamed('bytes 0-3/4', [bytes(1, 2, 3, 4)])
+    ]);
+    const controller = downloader(fileHandle, 4, fetchImpl, { retryDelays: [80] });
+    const result = controller.start().then(() => null, error => error);
+    await new Promise(resolve => setImmediate(resolve));
+    t.mock.timers.tick(79);
+    assert.equal(calls.length, 1);
+    t.mock.timers.tick(1);
+    assert.ifError(await result);
+    assert.deepEqual(requested(calls), [['/original', 'bytes=0-3'], ['/original', 'bytes=0-3']]);
+    assert.deepEqual(written(state), [1, 2, 3, 4]);
+    assert.equal(state.closed, 1);
+});
+
+test('零偏移 HTTP 200 全量二进制响应流式写盘且不读取 ArrayBuffer', async () => {
+    const { state, fileHandle } = disk();
+    const { calls, fetchImpl } = recordFetch([{
+        ...streamed('', [bytes(1, 2), bytes(3, 4), bytes(5)]),
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/octet-stream', 'Content-Length': '5' })
+    }]);
+    const controller = downloader(fileHandle, 5, fetchImpl, { chunkSize: 2 });
+    await controller.start();
+    assert.deepEqual(requested(calls), [['/original', 'bytes=0-1']]);
+    assert.deepEqual(writeLengths(state), [2, 2, 1]);
+    assert.deepEqual(written(state), [1, 2, 3, 4, 5]);
+    assert.equal(controller.getState().status, 'completed');
+    assert.equal(state.closed, 1);
+});
+
+test('非零偏移 HTTP 200 全量二进制响应拒绝拼接且不可续传', async () => {
+    const { state, fileHandle } = disk();
+    const response = new Response(bytes(1, 2, 3, 4), { headers: { 'Content-Type': 'application/octet-stream' } });
+    const { calls, fetchImpl } = recordFetch([streamed('bytes 0-1/4', [bytes(1, 2)]), response]);
+    const controller = downloader(fileHandle, 4, fetchImpl, { chunkSize: 2 });
+    await assert.rejects(controller.start(), { code: 'RANGE_NOT_SUPPORTED' });
+    assert.equal(await controller.resume(), null);
+    assert.deepEqual(requested(calls), [['/original', 'bytes=0-1'], ['/original', 'bytes=2-3']]);
+    assert.deepEqual(written(state), [1, 2]);
+    assert.equal(state.closed, 0);
+    assert.equal(state.aborted, 1);
+});
+
+test('已写入的 HTTP 200 全量流没有正常结束时不提交也不重试', async () => {
+    for (const chunks of [
+        [bytes(1, 2)],
+        [bytes(1, 2), new Error('读取中断')],
+        [bytes(1, 2, 3, 4), new Error('读取中断')]
+    ]) {
+        const { state, fileHandle } = disk();
+        const { calls, fetchImpl } = recordFetch([{
+            ...streamed('', chunks), status: 200,
+            headers: new Headers({ 'Content-Type': 'application/octet-stream' })
+        }]);
+        const controller = downloader(fileHandle, 4, fetchImpl, { chunkSize: 2 });
+        await assert.rejects(controller.start(), { code: 'RANGE_NOT_SUPPORTED' });
+        assert.equal(await controller.resume(), null);
+        assert.deepEqual(requested(calls), [['/original', 'bytes=0-1']]);
+        assert.equal(state.closed, 0);
+        assert.equal(state.aborted, 1);
+    }
+});
+
+test('HTTP 200 全量流未写入即终止，重试保留原 Range 分段', async () => {
+    const { state, fileHandle } = disk();
+    const { calls, fetchImpl } = recordFetch([
+        { ...streamed('', []), status: 200, headers: new Headers({ 'Content-Type': 'application/octet-stream' }) },
+        streamed('bytes 0-1/4', [bytes(1, 2)]),
+        streamed('bytes 2-3/4', [bytes(3, 4)])
+    ]);
+    await downloader(fileHandle, 4, fetchImpl, { chunkSize: 2 }).start();
+    assert.deepEqual(requested(calls), [['/original', 'bytes=0-1'], ['/original', 'bytes=0-1'], ['/original', 'bytes=2-3']]);
+    assert.deepEqual(written(state), [1, 2, 3, 4]);
+    assert.equal(state.closed, 1);
+});
+
 test('本轮换签次数有上限，耗尽后保留数据以便手动续传', async () => {
     const { state, fileHandle } = disk();
     let refreshes = 0;

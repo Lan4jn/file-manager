@@ -19,15 +19,17 @@ test('should keep only the new message center implementation in index.html', () 
     assert.equal(newForwardDialogMatches.length, 1);
 });
 
-test('should set current release to 1.9-build152 and document the build', () => {
+test('should set current release to 1.9-build154 and document the build', () => {
     const version = pomXml.match(/<artifactId>file-manager<\/artifactId>\s*<version>([^<]+)<\/version>/)?.[1];
-    assert.equal(version, '1.9-build152');
+    assert.equal(version, '1.9-build154');
 
     const versionNotePath = path.join(projectRoot, 'src/main/resources/version-notes/v1.9.md');
     assert.equal(fs.existsSync(versionNotePath), true);
 
     const versionNote = fs.readFileSync(versionNotePath, 'utf8');
-    assert.match(versionNote, /^# v1\.9 版本更新内容\r?\n\r?\n## build152\r?\n/);
+    assert.match(versionNote, /^# v1\.9 版本更新内容\r?\n\r?\n## build154\r?\n/);
+    assert.match(versionNote, /^## build153\r?$/m);
+    assert.match(versionNote, /^## build152\r?$/m);
     assert.match(versionNote, /^## build151\r?$/m);
     assert.match(versionNote, /^## build150\r?$/m);
     assert.match(versionNote, /^## build149\r?$/m);

@@ -123,6 +123,9 @@
 
     class TemporaryDownloadError extends Error {}
 
+    const rangeNotSupportedError = (message = '分块下载失败: HTTP 200（代理或服务未返回 206 分段响应）') =>
+        Object.assign(new Error(message), { code: 'RANGE_NOT_SUPPORTED' });
+
     const cancelResponseStream = async (stream) => {
         try {
             if (typeof stream?.cancel === 'function') await stream.cancel();
@@ -198,7 +201,7 @@
 
         const fetchSegment = async () => {
             const start = offset;
-            const end = segmentEnd;
+            let end = segmentEnd;
             request = new AbortController();
             let response, reader;
             let consumed = false;
@@ -208,15 +211,45 @@
                 }), '分块下载网络请求失败');
                 if (status === 'cancelled' || (disk && status === 'paused')) return;
                 const httpStatus = response.status;
+                const fullResponse = httpStatus === 200;
                 if (httpStatus !== 206) {
                     const message = '分块下载失败: HTTP ' + httpStatus;
-                    if (httpStatus >= 500 && httpStatus < 600) throw new TemporaryDownloadError(message);
-                    if ([401, 403, 410].includes(httpStatus) && typeof refreshUrl === 'function') return httpStatus;
-                    throw new Error(message);
-                }
-                const range = parseContentRange(response.headers?.get('Content-Range'));
-                if (!range || range.start !== start || range.end !== end || (range.total !== null && range.total !== totalSize)) {
-                    throw new Error('分块下载失败，Content-Range 不匹配');
+                    if (!fullResponse) {
+                        if (httpStatus >= 500 && httpStatus < 600) throw new TemporaryDownloadError(message);
+                        if ([401, 403, 410].includes(httpStatus) && typeof refreshUrl === 'function') return httpStatus;
+                        throw new Error(message);
+                    }
+                    const contentType = String(response.headers?.get('Content-Type') || '').toLowerCase();
+                    if (contentType.includes('application/json')) {
+                        const text = await readNetwork(() => response.text(), message);
+                        consumed = true;
+                        if (status === 'cancelled' || (disk && status === 'paused')) return;
+                        let payload;
+                        try { payload = JSON.parse(text); } catch (error) { /* 非法 JSON 按临时故障重试 */ }
+                        const bizCode = Number(payload?.code);
+                        const bizMessage = String(payload?.message || '').trim();
+                        const expired = [401, 403, 410].includes(bizCode)
+                            || (bizCode === 400 && /过期|失效|不存在|token|会话/i.test(bizMessage));
+                        if (expired && typeof refreshUrl === 'function') return bizCode || 410;
+                        if (bizCode >= 500 || !Number.isFinite(bizCode) || bizCode === 0) {
+                            throw new TemporaryDownloadError(bizMessage || message);
+                        }
+                        throw new Error(bizMessage || message);
+                    }
+                    if (!disk || !writable || start !== 0 || typeof response.body?.getReader !== 'function') {
+                        throw rangeNotSupportedError();
+                    }
+                    const contentLength = String(response.headers?.get('Content-Length') ?? '').trim();
+                    if (/^\d+$/.test(contentLength) && Number(contentLength) !== totalSize) {
+                        throw new Error('分块下载失败，HTTP 200 全量响应的 Content-Length 不匹配');
+                    }
+                    // 仅扩展本次全量流的读取边界，不改变后续 Range 请求的分段。
+                    end = totalSize - 1;
+                } else {
+                    const range = parseContentRange(response.headers?.get('Content-Range'));
+                    if (!range || range.start !== start || range.end !== end || (range.total !== null && range.total !== totalSize)) {
+                        throw new Error('分块下载失败，Content-Range 不匹配');
+                    }
                 }
                 const etag = response.headers?.get('ETag')?.trim();
                 if (etag && /^"[\x21\x23-\x7E\x80-\xFF]*"$/.test(etag)) {
@@ -231,19 +264,22 @@
                     }
                     let cancellation;
                     cancelReader = () => (cancellation ||= cancelResponseStream(reader));
+                    const incompleteResponseError = (cause) => fullResponse && offset > start
+                        ? rangeNotSupportedError('分块下载失败: HTTP 200 全量响应提前结束，无法续传')
+                        : cause;
                     while (status === 'running') {
                         let result;
                         try {
                             result = await readNetwork(() => reader.read(), '分块下载读取失败');
                         } catch (cause) {
-                            // 若本段数据已全部确认写入，不再发出空 Range 重试。
-                            if (offset > end) return;
-                            throw cause;
+                            // 206 已验证本段范围；200 全量响应须正常读完才能提交。
+                            if (status !== 'running' || (!fullResponse && offset > end)) return;
+                            throw incompleteResponseError(cause);
                         }
                         if (status !== 'running') return;
                         if (result.done) {
                             consumed = true;
-                            if (offset <= end) throw new TemporaryDownloadError('分块下载失败，响应提前结束');
+                            if (offset <= end) throw incompleteResponseError(new TemporaryDownloadError('分块下载失败，响应提前结束'));
                             return;
                         }
                         const length = result.value?.byteLength;

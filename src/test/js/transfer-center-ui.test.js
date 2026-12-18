@@ -346,7 +346,7 @@ function sourceRegion(source, start, end) {
 }
 
 test('在应用之前加载分片引擎，同时保留旧上传和下载弹窗', () => {
-    const upload = html.indexOf('<script src="./js/upload-manager.js?v=build152"></script>');
+    const upload = html.indexOf('<script src="./js/upload-manager.js?v=build154"></script>');
     assert.ok(upload >= 0 && upload < html.indexOf('<script src="./js/app.js?'));
     assert.match(html, /<el-dialog\s+v-model="showUploadDialog"/);
     assert.match(html, /v-if="downloadCenterVisible" class="download-task-center"/);

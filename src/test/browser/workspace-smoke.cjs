@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 const root = path.resolve('src/main/resources/static');
 const projectVersion = fs.readFileSync(path.resolve('pom.xml'), 'utf8').match(/<artifactId>file-manager<\/artifactId>\s*<version>([^<]+)<\/version>/)[1];
-const output = path.resolve(process.env.BROWSER_OUTPUT || 'design-preview/precision-build152');
+const output = path.resolve(process.env.BROWSER_OUTPUT || 'design-preview/precision-build154');
 const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const items = [
  {objectName:'交付文件/项目文档/',fileName:'项目文档',isFolder:true,size:0,uploadTime:'2026-11-16T09:24:00'},

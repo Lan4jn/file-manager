@@ -10,19 +10,19 @@ const pages = {
 };
 
 for (const [page, markup] of Object.entries(pages)) {
-    test(`${page} loads the build152 theme assets without legacy blueprint assets`, () => {
+    test(`${page} loads the build154 theme assets without legacy blueprint assets`, () => {
         const styles = [...markup.matchAll(/<link\b(?=[^>]*\srel=(["'])stylesheet\1)[^>]*\shref=(["'])([^"']+)\2/g)]
             .map((match) => match[3]);
-        const tokensIndex = styles.indexOf('./css/tokens.css?v=build152');
-        const themeIndex = styles.indexOf('./css/workspace-theme.css?v=build152');
-        assert.ok(tokensIndex >= 0, 'tokens.css at build152 must be loaded');
-        assert.ok(themeIndex > tokensIndex, 'workspace-theme.css at build152 must load after tokens.css');
-        assert.match(markup, /<script\b[^>]*\ssrc=(["'])\.\/js\/theme-helpers\.js\?v=build152\1/);
+        const tokensIndex = styles.indexOf('./css/tokens.css?v=build154');
+        const themeIndex = styles.indexOf('./css/workspace-theme.css?v=build154');
+        assert.ok(tokensIndex >= 0, 'tokens.css at build154 must be loaded');
+        assert.ok(themeIndex > tokensIndex, 'workspace-theme.css at build154 must load after tokens.css');
+        assert.match(markup, /<script\b[^>]*\ssrc=(["'])\.\/js\/theme-helpers\.js\?v=build154\1/);
         assert.doesNotMatch(markup, /ground\.svg|workspace-blueprint\.css|\?v=build151\b/);
     });
 
-    test(`${page} uses build152 SVG and ICO favicons`, () => {
-        assert.match(markup, /<link rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg\?v=build152">\s*<link rel="alternate icon" type="image\/x-icon" href="\.\/favicon\.ico\?v=build152">/);
+    test(`${page} uses build154 SVG and ICO favicons`, () => {
+        assert.match(markup, /<link rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg\?v=build154">\s*<link rel="alternate icon" type="image\/x-icon" href="\.\/favicon\.ico\?v=build154">/);
     });
 }
 

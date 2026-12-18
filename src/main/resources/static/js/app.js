@@ -237,6 +237,15 @@ const fileTransferHelpers = window.FileTransferHelpers || {
         return '';
     }
 };
+const folderHistoryHelpers = window.FolderHistoryHelpers || {
+    createHistoryState: () => ({ entries: [], index: -1 }),
+    seedHistory: state => state,
+    pushHistory: state => state,
+    canStepBack: () => false,
+    canStepForward: () => false,
+    stepBack: state => ({ state, target: null }),
+    stepForward: state => ({ state, target: null })
+};
 const workbenchHelpers = window.WorkbenchHelpers || {
     normalizeOverview: () => ({ defaultWorkbench: false, recentDirectories: [], favoriteDirectories: [], shareReminders: [] }),
     resolveInitialMenu: (currentMenu) => currentMenu || 'buckets',
@@ -412,6 +421,17 @@ const filePageSize = ref(25);
         // 导航历史
         const folderHistory = ref([]);
         const historyIndex = ref(-1);
+        const getFolderHistory = () => ({ entries: folderHistory.value, index: historyIndex.value });
+        const setFolderHistory = ({ entries, index }) => {
+            folderHistory.value = entries;
+            historyIndex.value = index;
+        };
+        const seedFolderHistory = (bucket, folder) => {
+            setFolderHistory(folderHistoryHelpers.seedHistory(getFolderHistory(), bucket, folder));
+        };
+        const pushFolderHistory = (prevBucket, prevFolder, nextBucket, nextFolder) => {
+            setFolderHistory(folderHistoryHelpers.pushHistory(getFolderHistory(), prevBucket, prevFolder, nextBucket, nextFolder));
+        };
         const showPathDropdown = ref(false);
         const lastCompatibleBucket = ref('');
 
@@ -1863,22 +1883,35 @@ const filePageSize = ref(25);
             const handleFailure = (error) => {
                 if (!isCurrent()) return;
                 const state = controller?.getState();
+                recordClientDiagnostic('error', 'chunked-download-error', {
+                    fileName: file.fileName,
+                    bucket,
+                    objectName,
+                    mode: latestSession?.mode || '',
+                    downloadedBytes: state?.downloadedBytes || 0,
+                    totalBytes: file.size || 0,
+                    code: error?.code || '',
+                    message: error?.message || ''
+                });
                 if (state?.status === 'cancelled' || error?.name === 'AbortError') {
                     markCancelledDownloadTask(currentTaskId);
                     return;
                 }
-                const { downloadUrl, fallbackUrl } = latestSession;
+                const { downloadUrl, fallbackUrl } = latestSession || {};
+                const nativeUrl = fallbackUrl || downloadUrl;
                 const hasWrittenData = writesToDisk && state?.downloadedBytes > 0;
-                if (!hasWrittenData && fallbackUrl && fallbackUrl !== downloadUrl && canUseNativeDownload(fallbackUrl)) {
+                if (!hasWrittenData
+                    && ((fallbackUrl && fallbackUrl !== downloadUrl) || error?.code === 'RANGE_NOT_SUPPORTED')
+                    && canUseNativeDownload(nativeUrl)) {
+                    controller?.cancel(); // 释放流式失败保留的 writer，再交给浏览器。
                     recordClientDiagnostic('warn', 'download-fallback', {
                         fileName: file.fileName,
                         directUrl: downloadUrl,
-                        fallbackUrl,
+                        fallbackUrl: nativeUrl,
                         reason: error?.message || ''
                     });
-                    controller?.cancel(); // 释放流式失败保留的 writer，再交给浏览器。
-                    delegateToBrowser(fallbackUrl);
-                    ElementPlus.ElMessage.success('直连失败，已切换浏览器下载');
+                    delegateToBrowser(nativeUrl);
+                    ElementPlus.ElMessage.success('分块下载失败，已切换浏览器下载');
                     return;
                 }
                 if (state) updateDownloadTask(currentTaskId, { downloadedBytes: state.downloadedBytes, progress: state.progress });
@@ -2647,6 +2680,14 @@ const filePageSize = ref(25);
             feedbackForm.value = { category: 'GENERAL', title: '', body: '' };
             isLoggedIn.value = false;
             currentMenu.value = 'buckets';
+            bucketList.value = [];
+            currentBucket.value = '';
+            currentFolder.value = '';
+            lastCompatibleBucket.value = '';
+            setFolderHistory(folderHistoryHelpers.createHistoryState());
+            filePage.value = 1;
+            cancelPathEdit();
+            updateBreadcrumb();
             workbenchOverview.value = workbenchHelpers.normalizeOverview();
             shareTab.value = 'my-shares';
             loginForm.value = { username: '', password: '' };
@@ -2800,12 +2841,23 @@ const filePageSize = ref(25);
             if (!item || !item.bucketName) {
                 return;
             }
+            const targetBucket = bucketList.value.find(bucket => bucket.name === item.bucketName);
+            if (targetBucket?.compatible === false) {
+                showBucketCompatibilityWarning(targetBucket.name);
+                return;
+            }
+            const targetFolder = item.directoryPath || '';
+            if (currentMenu.value === 'files' && folderHistory.value.length > 0) {
+                pushFolderHistory(currentBucket.value, currentFolder.value, item.bucketName, targetFolder);
+            } else {
+                seedFolderHistory(item.bucketName, targetFolder);
+            }
             currentBucket.value = item.bucketName;
             lastCompatibleBucket.value = item.bucketName;
-            currentFolder.value = item.directoryPath || '';
+            currentFolder.value = targetFolder;
             currentMenu.value = 'files';
-            folderHistory.value = [];
-            historyIndex.value = -1;
+            filePage.value = 1;
+            isPathEditing.value = false;
             updateBreadcrumb();
             await loadFiles();
         };
@@ -3076,6 +3128,9 @@ const filePageSize = ref(25);
                         return;
                     }
                 }
+                if (currentBucket.value && folderHistory.value.length === 0) {
+                    seedFolderHistory(currentBucket.value, currentFolder.value);
+                }
                 loadFiles();
             } else if (index === 'shares') {
                 loadShares();
@@ -3198,10 +3253,17 @@ const filePageSize = ref(25);
                 showBucketCompatibilityWarning(targetBucket.name);
                 return;
             }
+            if (currentMenu.value === 'files' && folderHistory.value.length > 0) {
+                pushFolderHistory(currentBucket.value, currentFolder.value, targetBucket.name, '');
+            } else {
+                seedFolderHistory(targetBucket.name, '');
+            }
             currentBucket.value = targetBucket.name;
             lastCompatibleBucket.value = targetBucket.name;
             currentFolder.value = '';
             currentMenu.value = 'files';
+            filePage.value = 1;
+            isPathEditing.value = false;
             updateBreadcrumb();
             loadFiles();
         };
@@ -3213,11 +3275,12 @@ const filePageSize = ref(25);
                 currentBucket.value = lastCompatibleBucket.value || '';
                 return;
             }
+            const prevBucket = lastCompatibleBucket.value || '';
+            const prevFolder = currentFolder.value;
+            pushFolderHistory(prevBucket, prevFolder, currentBucket.value, '');
             lastCompatibleBucket.value = currentBucket.value || '';
-            // 清空历史重新开始
-            folderHistory.value = [];
-            historyIndex.value = -1;
             currentFolder.value = '';
+            filePage.value = 1;
             updateBreadcrumb();
             loadFiles();
         };
@@ -3391,6 +3454,8 @@ const filePageSize = ref(25);
         });
 
         const applyPathNavigation = (rawPath) => {
+            const prevBucket = currentBucket.value;
+            const prevFolder = currentFolder.value;
             const path = (rawPath || '').trim();
             if (!path) return;
 
@@ -3398,20 +3463,19 @@ const filePageSize = ref(25);
             const parts = path.split('/').filter(p => p);
             if (parts.length === 0) return;
 
-            const bucket = parts[0];
-            if (bucket) {
-                currentBucket.value = bucket;
+            const nextBucket = parts[0].trim();
+            if (!nextBucket) return;
+            const targetBucket = bucketList.value.find(item => item.name === nextBucket);
+            if (targetBucket?.compatible === false) {
+                showBucketCompatibilityWarning(targetBucket.name);
+                return;
             }
-
-            if (parts.length > 1) {
-                currentFolder.value = parts.slice(1).join('/') + '/';
-            } else {
-                currentFolder.value = '';
-            }
-
-            // 清空历史重新开始
-            folderHistory.value = [];
-            historyIndex.value = -1;
+            const nextFolder = parts.length > 1 ? parts.slice(1).join('/') + '/' : '';
+            pushFolderHistory(prevBucket, prevFolder, nextBucket, nextFolder);
+            currentBucket.value = nextBucket;
+            lastCompatibleBucket.value = nextBucket;
+            currentFolder.value = nextFolder;
+            filePage.value = 1;
 
             updateBreadcrumb();
             loadFiles();
@@ -3456,39 +3520,29 @@ const filePageSize = ref(25);
 
         // 点击路径节点跳转
         const navigateToNode = (node) => {
-            if (node.isBucket) {
-                currentFolder.value = '';
-            } else {
-                currentFolder.value = node.path;
-            }
-
-            // 清空历史重新开始
-            folderHistory.value = [];
-            historyIndex.value = -1;
-
+            const targetFolder = node.isBucket ? '' : node.path;
+            pushFolderHistory(currentBucket.value, currentFolder.value, currentBucket.value, targetFolder);
+            currentFolder.value = targetFolder;
+            filePage.value = 1;
             updateBreadcrumb();
             loadFiles();
         };
 
-        // 后退
-        const canGoBack = computed(() => historyIndex.value > 0);
-        const goBack = () => {
-            if (!canGoBack.value) return;
-            historyIndex.value--;
-            currentFolder.value = folderHistory.value[historyIndex.value];
+        const restoreFolderHistoryTarget = ({ state, target }) => {
+            if (!target) return;
+            setFolderHistory(state);
+            currentBucket.value = target.bucket;
+            lastCompatibleBucket.value = target.bucket;
+            currentFolder.value = target.folder;
+            filePage.value = 1;
+            isPathEditing.value = false;
             updateBreadcrumb();
             loadFiles();
         };
-
-        // 前进
-        const canGoForward = computed(() => historyIndex.value < folderHistory.value.length - 1);
-        const goForward = () => {
-            if (!canGoForward.value) return;
-            historyIndex.value++;
-            currentFolder.value = folderHistory.value[historyIndex.value];
-            updateBreadcrumb();
-            loadFiles();
-        };
+        const canGoBack = computed(() => folderHistoryHelpers.canStepBack(getFolderHistory()));
+        const canGoForward = computed(() => folderHistoryHelpers.canStepForward(getFolderHistory()));
+        const goBack = () => restoreFolderHistoryTarget(folderHistoryHelpers.stepBack(getFolderHistory()));
+        const goForward = () => restoreFolderHistoryTarget(folderHistoryHelpers.stepForward(getFolderHistory()));
 
         // 向上
         const goUp = () => {
@@ -3503,17 +3557,13 @@ const filePageSize = ref(25);
         };
 
         const navigateToFolder = (path) => {
-            const oldPath = currentFolder.value;
-            currentFolder.value = path || '';
-
-            // 记录历史
-            if (historyIndex.value < folderHistory.value.length - 1) {
-                // 如果在历史中间，截断后面的历史
-                folderHistory.value = folderHistory.value.slice(0, historyIndex.value + 1);
-            }
-            folderHistory.value.push(currentFolder.value);
-            historyIndex.value = folderHistory.value.length - 1;
-
+            const prevBucket = currentBucket.value;
+            const prevFolder = currentFolder.value;
+            const targetPath = path || '';
+            pushFolderHistory(prevBucket, prevFolder, currentBucket.value, targetPath);
+            currentFolder.value = targetPath;
+            filePage.value = 1;
+            isPathEditing.value = false;
             updateBreadcrumb();
             loadFiles();
         };
